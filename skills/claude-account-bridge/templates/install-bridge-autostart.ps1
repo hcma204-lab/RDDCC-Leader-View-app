@@ -6,8 +6,8 @@ $node = (Get-Command node -ErrorAction Stop).Source
 $arg  = "-NoProfile -WindowStyle Hidden -Command `"Set-Location -LiteralPath '$dir'; & '$node' claude-bridge.js`""
 $action  = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument $arg -WorkingDirectory $dir
 $logon   = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
-# watchdog: re-check every 5 min; if the bridge stopped (sleep, crash, window closed) the task starts it again. IgnoreNew prevents duplicates.
-$watch   = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 5)
+# watchdog: re-check every 1 min; if the bridge stopped (sleep, crash, window closed) the task starts it again. IgnoreNew prevents duplicates.
+$watch   = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 1)
 $trigger = @($logon, $watch)
 $set  = New-ScheduledTaskSettingsSet -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit ([TimeSpan]::Zero) -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew
 $prin = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive -RunLevel Limited
@@ -15,6 +15,10 @@ Register-ScheduledTask -TaskName 'ClaudeBridgeDashboard' -Action $action -Trigge
 # remove the older Startup-folder shortcut if present (the task replaces it)
 $lnk = Join-Path ([Environment]::GetFolderPath('Startup')) 'Claude-Bridge-Dashboard.lnk'
 if (Test-Path $lnk) { Remove-Item $lnk -Force }
+# update: stop a bridge that is already running (older version) so the new files take effect
+try { Stop-ScheduledTask -TaskName 'ClaudeBridgeDashboard' -ErrorAction Stop } catch {}
+Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object { $_.CommandLine -like '*claude-bridge.js*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+Start-Sleep -Seconds 2
 Start-ScheduledTask -TaskName 'ClaudeBridgeDashboard'
 Start-Sleep -Seconds 5
 Write-Host 'OK: task ClaudeBridgeDashboard registered and started.'

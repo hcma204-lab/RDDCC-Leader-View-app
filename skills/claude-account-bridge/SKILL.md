@@ -96,7 +96,14 @@ description: 讓網頁／儀表板的 AI 功能直接使用「使用者自己已
 - **https 公開網頁連 `http://127.0.0.1` 常被瀏覽器擋（Local Network Access）**：Chrome／Edge 近期版本會詢問或直接擋（`ERR_BLOCKED_BY_CLIENT`／`Failed to fetch`），企業電腦還可能被原則禁止。**最穩的解法：讓橋接程式自己提供儀表板頁面**（`GET /` 回傳同資料夾的 `index.html`），使用者改開 `http://127.0.0.1:8787/`，網頁與橋接同源，完全不受影響；公開網址仍可用於不需要 AI 的功能。
   - **本機版全自動**：網頁啟動時 `fetch('/status')` 偵測自己是不是橋接提供的頁面（`ST.localBridge`）；是的話，已登入 Claude 就**靜默自動綁定**（同源 `POST /pair/token`，不用彈出視窗、不用按任何鈕）；未登入時按「綁定」→ `POST /pair/login` 並輪詢 `/status`，登入完成自動綁定。
   - **公開網址上的其他人**：連不到橋接時**不要顯示紅色錯誤**（他們多半沒安裝）；改顯示中性的安裝引導（下載 ZIP → 雙擊 install 檔 → 開本機版網址），並註明「不用 AI 也能使用所有分析」。需求要寫清楚：Node.js 18+、Claude 桌面 App 或 Claude Code、公司 Claude 帳號；下載的 `.bat` 可能被 Windows SmartScreen 警告。
-- **橋接會自己停掉**：從 Claude／IDE 的工具程序啟動的背景程式，會在工作階段結束時被一起關閉。要長駐請用 **Windows 工作排程器**（`install-bridge-autostart.ps1`：登入時啟動、隱藏視窗、失敗自動重啟、不需系統管理員），不要靠 Startup 捷徑或手動開視窗。
+- **橋接會自己停掉**：從 Claude／IDE 的工具程序啟動的背景程式，會在工作階段結束時被一起關閉。要長駐請用 **Windows 工作排程器**（`install-bridge-autostart.ps1`：登入時啟動＋**每 1 分鐘檢查一次**（`MultipleInstances IgnoreNew` 防重複）、隱藏視窗、不需系統管理員），不要靠 Startup 捷徑或手動開視窗。
+- **橋接偶爾被 Ctrl+C 連帶關掉（結束代碼 `0xC000013A`）**：`claude` 子程式和橋接共用同一個隱藏主控台時，子程式結束送出的中斷訊號會把橋接一起關掉，症狀是「偶爾連不到、幾分鐘後又好了」。解法（範本已內建）：
+  - spawn `claude` 一律加 `detached: true`＋`windowsHide: true`，子程式用自己的隱藏主控台；`claude auth status` 也改成非同步 spawn，不用 `spawnSync`（`spawnSync` 不支援 `detached`）。
+  - 橋接 `process.on('SIGINT'/'SIGBREAK')` 忽略單次訊號；手動執行時 3 秒內連按兩次 Ctrl+C 才關閉。
+  - 網頁端連不到時，每 5 秒重試，最多約 75 秒再報錯，蓋過排程重啟的空窗。
+  - 診斷：PowerShell `Get-WinEvent -FilterHashtable @{LogName='Microsoft-Windows-TaskScheduler/Operational'; Id=201}`，看該工作的 return code。
+- **Claude 桌面 App 更新後找不到 `claude.exe`**：內嵌版的路徑含版本號，App 更新後舊資料夾會消失。每次 spawn 前檢查路徑還在，不在就重新尋找（範本的 `claudeBin()`）。
+- **更新橋接要先停舊版**：工作排程器設定 `IgnoreNew` 時，舊版還在跑就不會啟動新版，覆蓋檔案也不會生效。`install-bridge-autostart.ps1` 已改成重跑時先 `Stop-ScheduledTask` 並結束舊的 `node claude-bridge.js`，所以**更新＝覆蓋檔案＋重跑 install**。本機版網頁由使用者自己的資料夾提供，不會自動更新，要通知使用者。
 - **預覽視窗（內嵌瀏覽器）限制**：`window.open` 會變成同一分頁導覽、無 opener；本機 fetch 可能被擋。測試配對用「模擬 MessageEvent」與替身橋接，真機再測一次。
 - **`/health` 與 `claude auth status` 會 spawn 子程序**：用短時間快取，避免每次輪詢都卡住。
 - **Windows 上 `spawn` 的 `.cmd/.bat`** 需 `shell:true`；一次只處理一個請求（`busy` 旗標，回 429）。

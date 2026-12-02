@@ -150,8 +150,11 @@ async function askClaude(system, user, model) {
   if (!aiReady()) throw new Error('尚未綁定 Claude。請到設定按「綁定我的 Claude 帳號」（不綁定也能使用其他功能）。');
   const base = bridgeBase();
   let r;
-  try { r = await fetch(base + '/ask', { method: 'POST', headers: { 'content-type': 'application/json', Authorization: 'Bearer ' + S.aiKey }, body: JSON.stringify({ system, user, model: model || undefined }) }); }
-  catch { throw new Error('連不到本機橋接程式（' + base + '）。請確認已啟動，或到設定按「綁定」檢查狀態。'); }
+  for (let n = 0; ; n++) {                       // 橋接偶爾中斷時，工作排程器會在 1 分鐘內重啟它：每 5 秒重試，最多約 75 秒再報錯
+    try { r = await fetch(base + '/ask', { method: 'POST', headers: { 'content-type': 'application/json', Authorization: 'Bearer ' + S.aiKey }, body: JSON.stringify({ system, user, model: model || undefined }) }); break; }
+    catch { if (n < 15) { await new Promise(ok => setTimeout(ok, 5000)); continue; }
+      throw new Error('連不到本機橋接程式（' + base + '）。它通常 1 分鐘內會自動重啟，請稍後再試；一直出現的話，請確認已啟動，或到設定按「綁定」檢查狀態。'); }
+  }
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || ('橋接程式錯誤 HTTP ' + r.status));
   return j.text || '';
