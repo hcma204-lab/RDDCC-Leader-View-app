@@ -40,7 +40,7 @@ function loadEngine() {
   const cut = script.indexOf('7. 畫面'), head = script.slice(0, script.lastIndexOf('/*', cut));
   const ctx = { location: { hash: '' }, console, Intl, Date, JSON, Math, Object, Array, String, Number, RegExp, Set, Map, Promise, fetch, URL, setTimeout, clearTimeout };
   vm.createContext(ctx);
-  vm.runInContext(head + `\nCONFIG.activeStatuses = Object.values(CONFIG.statusLabels);\nthis.E = { CONFIG, S, normalize, analyze, reasonCount, weeklyModel, gmModel, ownerHealth, flowModel, fetchActive, fetchDone, todayStr, shortName, dueText, mmdd, itemRisk, diffDays, addDays };`, ctx);
+  vm.runInContext(head + `\nCONFIG.activeStatuses = Object.values(CONFIG.statusLabels);\nthis.E = { CONFIG, S, normalize, analyze, reasonCount, weeklyModel, gmModel, ownerHealth, flowModel, fetchActive, fetchDone, todayStr, shortName, dueText, dueEnd, mmdd, itemRisk, diffDays, addDays };`, ctx);
   return ctx.E;
 }
 
@@ -116,13 +116,16 @@ async function analyze() {
   }
   const today = opt('today') || E.todayStr(), A = E.analyze(items, today), K = E.CONFIG.rules;
   const wd = '日一二三四五六'[new Date(today + 'T00:00:00Z').getUTCDay()];
-  const sm = i => ({ id: i.id, name: i.name, owner: E.shortName(i.owner), status: i.status, due: i.end || null, dueText: E.dueText(i), overdueDays: i.overdue || 0, inactiveDays: i.inactive, noUpdateRecord: !!i.noRecord, priority: i.prioLabel, url: i.url });
+  const sm = i => ({ id: i.id, name: i.name, owner: E.shortName(i.owner), status: i.status, due: E.dueEnd(i) || null, dueText: E.dueText(i), overdueDays: i.overdue || 0, inactiveDays: i.inactive, noUpdateRecord: !!i.noRecord, priority: i.prioLabel, url: i.url,
+    ...(i.plan ? { subitems: `${i.plan.done}/${i.plan.live} 完成`, lateSubitems: i.plan.late.map(s => s.name) } : {}) });   // 計畫性專案：到期看子項目
   const base = { today, weekday: '週' + wd, kpis: A.kpis };
 
   if (scope === 'daily') {
     return out({ ...base,
       decisions: A.decisions.slice(0, 8).map(d => d.kind === 'review'
         ? { type: 'review_backlog', severity: d.sev, headline: d.headline, byOwner: Object.fromEntries(Object.entries(d.dist).map(([o, n]) => [E.shortName(o), n])) }
+        : d.kind === 'subconfirm'
+        ? { type: 'subitem_confirm', severity: d.sev, headline: d.headline, subitems: d.subs.map(x => ({ name: x.sub.name, parent: x.item.name, waitingDays: x.wait, url: x.sub.url })) }
         : { type: 'item', severity: d.sev, headline: d.headline, ...sm(d.item) }),
       reviewOldest: A.review.slice(0, 5).map(i => ({ ...sm(i), waitingDaysEstimate: i.reviewWait, holdReason: i.reviewReason || '未標示' })),
       reviewByHoldReason: Object.fromEntries(E.reasonCount(A.review)),                    // 審核等待原因分佈（monday「✏️審核等待原因」欄）
