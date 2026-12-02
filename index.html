@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>研發文管課｜主管儀表板</title>
+<title>AI 團隊時效儀表板</title>
 <style>
 :root{
   /* 配色：高對比資訊版（以深空藍＋青色為基礎）。不使用光暈，字與框線對比加強，投影機上也清楚。
@@ -421,7 +421,7 @@ dialog,.drawer{background-image:linear-gradient(180deg,var(--card-top),var(--car
 <div class="wrap">
   <header class="top">
     <div>
-      <h1 id="ttl">研發文管課｜主管儀表板</h1>
+      <h1 id="ttl">AI 團隊時效儀表板</h1>
       <div class="sub" id="sub">尚未載入</div>
     </div>
     <div class="actions">
@@ -577,7 +577,7 @@ dialog,.drawer{background-image:linear-gradient(180deg,var(--card-top),var(--car
    1. CONFIG ── 要改規則、欄位、門檻，只改這一區
    ═══════════════════════════════════════════════════════════ */
 const CONFIG = {
-  title: '研發文管課｜主管儀表板',
+  title: 'AI 團隊時效儀表板',
   timezone: 'Asia/Taipei',
   managerName: '馬洪鈞',                 // 負責人名稱含這串字，視為主管本人的項目
 
@@ -616,6 +616,7 @@ const CONFIG = {
 
   // 判斷規則（天數）
   rules: {
+    closeBufferDays: 7,      // 結案期限＝預計時程結束日＋7 天（約 5 個工作天），保留給主管審核；與 monday「結案期限」公式欄相同
     overdueMild: 7,          // 逾期 1–7 天 = 輕度
     overdueSevere: 30,       // 逾期超過 30 天 = 嚴重
     upcomingDays: 7,         // 「即將到期」範圍
@@ -1063,7 +1064,7 @@ function gmText(G){                                               // 給總經�
     L.push('', '【時效（近 30 天 vs 前 30 天）】');
     const wd = v => v === null ? '資料不足' : v + ' 個工作天';
     L.push(`- 團隊準時交件（完成日期 ≤ 預計完成日）：${pc(T.teamOn.cur.v)}（前期 ${pc(T.teamOn.prev.v)}）`);
-    L.push(`- 整體準時結案（主管審核完成 ≤ 預計完成日）：${pc(T.closeOn.cur.v)}（前期 ${pc(T.closeOn.prev.v)}）`);
+    L.push(`- 整體準時結案（主管審核日期 ≤ 預計結束日＋${CONFIG.rules.closeBufferDays} 天）：${pc(T.closeOn.cur.v)}（前期 ${pc(T.closeOn.prev.v)}）`);
     L.push(`- 團隊執行天數（實際執行起訖，中位數）：${wd(T.exec.cur.v)}（前期 ${wd(T.exec.prev.v)}）`);
     L.push(`- 主管審核天數（完成日期到主管審核日期，中位數）：${wd(T.review.cur.v)}（前期 ${wd(T.review.prev.v)}）；目前仍有 ${G.kpis.review} 項在等審核`);
     if (T.reviewShare !== null) L.push(`- 流程時間約 ${T.reviewShare}% 花在等主管審核（等待時間，不是處理時間）`);
@@ -1071,9 +1072,9 @@ function gmText(G){                                               // 給總經�
     if (G.tg && (G.tg.teamOn !== null || G.tg.closeOn !== null || G.tg.review !== null)) L.push(`- 目標：${[G.tg.teamOn !== null ? `團隊準時 ≥ ${G.tg.teamOn}%` : '', G.tg.closeOn !== null ? `結案準時 ≥ ${G.tg.closeOn}%` : '', G.tg.review !== null ? `主管審核 ≤ ${G.tg.review} 個工作天` : ''].filter(Boolean).join('、')}`);
   }
   if (G.delay && G.delay.late) { const M = G.delay, w = arr => arr.map(([r, n]) => `${r} ${n}`).join('、');
-    L.push('', '【結案沒準時，卡在哪裡（近 90 天）】', `- 結案 ${M.total} 件，其中 ${M.late} 件晚於預計完成日`,
-      `- 團隊階段已逾期 ${M.team} 件${M.teamWhy.length ? `（${w(M.teamWhy)}）` : ''}`, `- 到期當天才交件、排程沒留審核時間 ${M.nobuf} 件`,
-      `- 審核期間超過 ${M.rev} 件${M.revWhy.length ? `（${w(M.revWhy)}）` : ''}`); }
+    L.push('', '【結案沒準時，卡在哪裡（近 90 天）】', `- 結案 ${M.total} 件，其中 ${M.late} 件超過結案期限（預計結束日＋${CONFIG.rules.closeBufferDays} 天）`,
+      `- 團隊階段已逾期 ${M.team} 件${M.teamWhy.length ? `（${w(M.teamWhy)}）` : ''}`,
+      `- 團隊準時交件，但審核超過 ${CONFIG.rules.closeBufferDays} 天 ${M.rev} 件${M.revWhy.length ? `（${w(M.revWhy)}）` : ''}`); }
   if (G.auto) { const a = G.auto, f = (v, u) => v === null ? '—' : v + u;
     L.push('', '【持續改善（近 4 個月）】'); a.rows.forEach(r => L.push(`- ${r.m}${r.cur ? '（至今）' : ''}：準時交件 ${f(r.teamOn.v, '%')}、準時結案 ${f(r.closeOn.v, '%')}、執行 ${f(r.exec.v, ' 工作天')}、審核 ${f(r.review.v, ' 工作天')}`)); }
   if (G.impv && G.impv.list.length) { L.push('', '【改善成效（人工時間）】', `- 每月省下約 ${G.impv.monthly} 小時，累計約 ${G.impv.total} 小時`); G.impv.list.forEach(p => L.push(`- ${p.name}：每件 ${p.before} 分 → ${p.after} 分（−${p.pct}%），每月約 ${p.perMonth} 件`)); }
@@ -1218,7 +1219,7 @@ const ADMIN_MSG = `您好，研發文管課使用一個內部進度儀表板，�
 
 如果公司不開放個人 token，也可以改由管理員安裝一個唯讀的 monday App，讓同仁用 monday 帳號登入。謝謝！`;
 function onboardCard(){
-  return `<div class="card ob"><h2>歡迎使用主管儀表板 <small>第一次使用，約 1 分鐘</small></h2>
+  return `<div class="card ob"><h2>歡迎使用 AI 團隊時效儀表板 <small>第一次使用，約 1 分鐘</small></h2>
     <ol class="ob-steps">
       <li><b>取得你的 monday token</b>：在 monday 點右上角<b>頭像 → Developers → My access tokens → Show</b>，按複製。
         <div class="note">找不到 Developers？代表管理員尚未開放，請按下方「複製給管理員的說明」，貼給管理員。</div></li>
@@ -1236,7 +1237,7 @@ function onboardCard(){
 function render(){
   const main = $('#main'), A = ST.A;
   document.querySelectorAll('#views .tab').forEach(b => b.setAttribute('aria-selected', String(b.dataset.view === ST.view)));
-  $('#sub').textContent = ST.loadedAt ? `${S.demo ? '示範資料' : 'monday 即時資料'}｜截至 ${ST.loadedAt}（${CONFIG.timezone}）` : '尚未載入';
+  $('#sub').textContent = ST.loadedAt ? `研發文管課｜${S.demo ? '示範資料' : 'monday 即時資料'}｜截至 ${ST.loadedAt}（${CONFIG.timezone}）` : '尚未載入';
   const bn = [];
   if (S.demo) bn.push('<div class="banner demo"><b>示範資料</b>（假資料，沒連 monday）。到「設定」貼上 token 即換成真實資料。</div>');
   if (ST.error) bn.push(`<div class="banner err"><b>載入失敗：</b>${esc(ST.error)}</div>`);
@@ -1338,17 +1339,16 @@ function calcDocs(){
     { k:'ontime', g:'時效', t:'準時率：團隊準時交件 vs 整體準時結案', b:[
       '拆成兩個，用來分辨時間卡在<b>團隊</b>還是<b>主管審核</b>：',
       '<b>團隊準時交件</b>＝「完成日期」≤ 預計時程結束日的比例。看團隊有沒有在期限內完成並交件。範圍包含已結案與目前送審中的項目。',
-      '<b>整體準時結案</b>（含主管審核）＝「主管審核日期」≤ 預計時程結束日的比例。看整件事（含主管審核、歸檔）有沒有在期限內真正結束。',
-      '兩者的<b>差距</b>就是審核造成的延遲：交件準時、結案不準時＝卡在「交件到結案」這段（可能是審核慢，也可能是排程沒留審核時間，見「持續改善」的「卡在哪裡」）；兩者都低＝卡在執行。',
-      '注意：如果「預計時程」只排到團隊完成、沒有預留審核時間，結案準時率天生會偏低。這時它反映的是「排程沒有把審核算進去」，可考慮在排程時預留審核天數。',
+      '<b>整體準時結案</b>（含主管審核）＝「主管審核日期」≤ <b>結案期限</b>的比例。<b>結案期限＝預計時程結束日＋7 天</b>（約 5 個工作天），這 7 天保留給主管審核。看整件事（含審核、歸檔）有沒有在期限內真正結束。',
+      '為什麼要加 7 天：monday 的「預計時程」是<b>執行者</b>的完成時間。例如預計 11/1–11/15、11/15 準時交件，若結案也要 11/15 前，主管就完全沒有審核時間。所以結案期限往後延 7 天（11/22）。',
+      '兩者的<b>差距</b>：交件準時、結案不準時＝審核超過 7 天緩衝；兩者都低＝卡在執行。monday 看板上的「結案期限」「結案時效」兩個公式欄用的是同一個算法，可逐筆核對。',
       '期間：近 30 天（團隊準時看完成日期落在期間內、結案準時看主管審核日期落在期間內），與前 30 天比較。沒有預計時程的項目不計入。',
       '卡片下方的「交件 25 件，15 件準時」就是這個比例的分母與分子；少於 5 件會標「件數少」。'] },
     { k:'delay', g:'時效', t:'結案沒準時，卡在哪裡？', b:[
-      '範圍：近 90 天內「主管審核日期」（結案）落在期間內、且有預計時程的項目。結案日晚於預計完成日＝結案沒準時。',
-      '依日期分三類，用來區分責任，<b>不全是主管的問題</b>：',
+      '範圍：近 90 天內「主管審核日期」（結案）落在期間內、且有預計時程的項目。結案日晚於<b>結案期限</b>（預計時程結束日＋7 天）＝結案沒準時。',
+      '依日期分兩類，用來區分責任，<b>不全是主管的問題</b>：',
       '<b>團隊階段已逾期</b>＝「完成日期」就已經晚於預計完成日（還沒送審就超過）。細項看負責人填的「✏️逾期原因」，例如需求變更、等待其他單位、資源不足。',
-      '<b>到期日當天才交件</b>＝完成日期剛好等於預計完成日，沒有留時間給審核，審核再快也會超過。這代表<b>排程沒有預留審核時間</b>。',
-      '<b>審核期間超過</b>＝團隊提前交件，但審核期間超過了預計完成日。細項看主管填的「✏️審核等待原因」，例如排隊待審、跨單位確認、待外部回覆。',
+      '<b>審核超過 7 天</b>＝團隊在預計結束日前（含當天）交件，但主管審核超過了 7 天緩衝。細項看主管填的「✏️審核等待原因」，例如排隊待審、跨單位確認、待外部回覆。',
       '「未標示」＝當時還沒有原因欄位，或沒有填。這兩個欄位是 2026-11-25 新增的，之後結案的項目會越來越完整。'] },
     { k:'exec', g:'時效', t:'團隊執行天數', b:[
       '取代原本的「交付週期」。原本是從「建立項目」算到「完成日期」，會把排隊、尚未開始的時間也算進去，不容易解讀。',
@@ -2160,13 +2160,15 @@ function demoFlow(){
 const inWin = (d, today, a, b) => !!d && diffDays(d, today) >= a && diffDays(d, today) <= b;
 const execDays = i => i.actStart && i.actEnd && i.actEnd >= i.actStart ? workDays(i.actStart, i.actEnd) : null;
 const reviewDays = i => i.doneDate && i.reviewDate && i.reviewDate >= i.doneDate ? workDays(i.doneDate, i.reviewDate) - 1 : null;   // 完成日到審核日之間「經過」的工作天（當天審完＝0）
+const closeDue = i => i.end ? addDays(i.end, CONFIG.rules.closeBufferDays) : null;   // 結案期限（預計結束日＋審核緩衝）
+const closedOnTime = i => i.reviewDate <= closeDue(i);
 const pctOf = (arr, f) => arr.length ? Math.round(arr.filter(f).length / arr.length * 100) : null;
 function tset(done, A, inRange){                                  // 一段期間的四個時效指標
   const pool = [...(done || []), ...(A.review || [])];             // 團隊已完成＝已結案＋已送審（還在等審核的也算團隊已交件）
   const team = pool.filter(i => i.end && inRange(i.doneDate)), closed = (done || []).filter(i => i.end && inRange(i.reviewDate));
   const ex = pool.filter(i => inRange(i.doneDate)).map(execDays).filter(v => v !== null);
   const rv = (done || []).filter(i => inRange(i.reviewDate)).map(reviewDays).filter(v => v !== null);
-  return { teamOn:{ v:pctOf(team, i => i.doneDate <= i.end), n:team.length, k:team.filter(i => i.doneDate <= i.end).length }, closeOn:{ v:pctOf(closed, i => i.reviewDate <= i.end), n:closed.length, k:closed.filter(i => i.reviewDate <= i.end).length },
+  return { teamOn:{ v:pctOf(team, i => i.doneDate <= i.end), n:team.length, k:team.filter(i => i.doneDate <= i.end).length }, closeOn:{ v:pctOf(closed, closedOnTime), n:closed.length, k:closed.filter(closedOnTime).length },
     exec:{ v:ex.length ? Math.round(med(ex)) : null, n:ex.length }, review:{ v:rv.length ? r1(med(rv)) : null, avg:rv.length ? r1(rv.reduce((x, y) => x + y, 0) / rv.length) : null, n:rv.length } };
 }
 function timeModel(done, A, today, flow){
@@ -2229,30 +2231,29 @@ function speedChip(cur, prev){                                    // 執行時�
   const d = r1(cur - prev);
   return !d ? '<span class="chip neutral">與前期相同</span>' : d < 0 ? `<span class="chip okc">比前期快 ${Math.abs(d)} 天</span>` : `<span class="chip warn">比前期慢 ${d} 天</span>`;
 }
-/* 結案沒準時，卡在哪裡？近 90 天「主管審核日期」晚於預計完成日的項目，依日期分三類，再依 monday 原因欄細分 */
+/* 結案沒準時，卡在哪裡？近 90 天「主管審核日期」晚於結案期限（預計結束日＋7 天）的項目，分兩類，再依 monday 原因欄細分 */
 function delayModel(done, today){
-  const W = (done || []).filter(i => i.reviewDate && i.end && i.doneDate && inWin(i.reviewDate, today, 0, 90)), late = W.filter(i => i.reviewDate > i.end);
-  const team = late.filter(i => i.doneDate > i.end), nobuf = late.filter(i => i.doneDate === i.end), rev = late.filter(i => i.doneDate < i.end);
+  const W = (done || []).filter(i => i.reviewDate && i.end && i.doneDate && inWin(i.reviewDate, today, 0, 90)), late = W.filter(i => !closedOnTime(i));
+  const team = late.filter(i => i.doneDate > i.end), rev = late.filter(i => i.doneDate <= i.end);   // 團隊已逾期 vs 團隊準時交件、但審核超過緩衝
   const cnt = (arr, k) => { const m = {}; arr.forEach(i => { const r = i[k] || '未標示'; m[r] = (m[r] || 0) + 1; }); return Object.entries(m).sort((a, b) => b[1] - a[1]); };
-  return { total:W.length, late:late.length, team:team.length, nobuf:nobuf.length, rev:rev.length, teamWhy:cnt(team, 'delayReason'), revWhy:cnt(rev, 'reviewReason') };
+  return { total:W.length, late:late.length, team:team.length, rev:rev.length, teamWhy:cnt(team, 'delayReason'), revWhy:cnt(rev, 'reviewReason') };
 }
 function delayHtml(M){                                            // 一條比例條＋三列（每類一列，原因直接接在後面）
   if (!M.total) return '';
-  const head = `<div class="q-sub">結案沒準時，卡在哪裡？${calc('delay')}<small>近 90 天結案 ${M.total} 件${M.late ? `，${M.late} 件晚於預計` : '，全部準時'}</small></div>`;
+  const head = `<div class="q-sub">結案沒準時，卡在哪裡？${calc('delay')}<small>近 90 天結案 ${M.total} 件${M.late ? `，${M.late} 件超過結案期限` : '，全部準時'}</small></div>`;
   if (!M.late) return `<div class="dl-wrap">${head}</div>`;
   const p = n => Math.round(n / M.late * 100), seg = (n, c, t) => n ? `<i style="width:${p(n)}%;background:var(${c})" data-tip="${t}：${n} 件（${p(n)}%）"></i>` : '';
   const chips = arr => arr.slice(0, 3).map(([r, n]) => `<span class="rr-i">${r === '未標示' ? '<span class="chip neutral">未標示</span>' : `<span class="chip rr">${esc(r)}</span>`}<b>${n}</b></span>`).join('');
   const row = (c, t, n, extra) => `<div class="dl-row"><span class="dl-k"><i style="background:var(${c})"></i>${t}<b>${n}</b></span><span class="dl-c">${n ? extra : ''}</span></div>`;
   return `<div class="dl-wrap">${head}
-    <div class="dl-bar">${seg(M.team, '--s1', '團隊階段已逾期')}${seg(M.nobuf, '--s3', '到期當天才交件')}${seg(M.rev, '--s2', '審核期間超過')}</div>
+    <div class="dl-bar">${seg(M.team, '--s1', '團隊階段已逾期')}${seg(M.rev, '--s2', '審核超過 7 天')}</div>
     ${row('--s1', '團隊階段已逾期', M.team, chips(M.teamWhy))}
-    ${row('--s3', '到期當天才交件', M.nobuf, '<span class="dl-note">排程沒留審核時間</span>')}
-    ${row('--s2', '審核期間超過', M.rev, chips(M.revWhy))}</div>`;
+    ${row('--s2', '審核超過 7 天', M.rev, chips(M.revWhy))}</div>`;
 }
 function gmLead(T, IM, A){                                        // 30 秒結論：用規則寫，數字都可追溯
   const p = [], t = T.teamOn.cur.v, c = T.closeOn.cur.v;
   if (t !== null || c !== null) p.push(`近 30 天${t !== null ? `團隊準時完成率 ${t}%` : ''}${t !== null && c !== null ? '、' : ''}${c !== null ? `結案準時率 ${c}%` : ''}`);
-  if (t !== null && c !== null && t - c >= 10) p.push(`兩者差 ${t - c} 個百分點，主要來自主管審核`);
+  if (t !== null && c !== null && t - c >= 10) p.push(`兩者差 ${t - c} 個百分點，差在「交件到結案」這段`);
   if (T.review.cur.v !== null) p.push(`主管審核中位數 ${T.review.cur.v} 個工作天`);
   if (A.review.length) p.push(`目前 ${A.review.length} 項等審核`);
   if (IM.monthly > 0) p.push(`改善專案每月省下約 ${IM.monthly} 小時人工`);
