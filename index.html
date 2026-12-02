@@ -1905,8 +1905,11 @@ async function callLLM(system, user){
   if (S.aiProvider === 'bridge') {                               // 本機橋接：由你電腦上已登入的 Claude Code 回答
     const base = (S.aiUrl || 'http://127.0.0.1:8787').replace(/\/+$/, '').replace(/\/ask$/, '');
     let r;
-    try { r = await fetch(base + '/ask', { method:'POST', headers:{ 'content-type':'application/json', Authorization:'Bearer ' + S.aiKey }, body:JSON.stringify({ system, user, model:S.aiModel || undefined }) }); }
-    catch (e) { throw new Error('連不到本機橋接程式（' + base + '）。請確認已啟動 start-claude-bridge.bat 並保持視窗開著（或到「設定」按「綁定我的 Claude 帳號」檢查狀態）；若網頁放在 https 網站，瀏覽器可能會詢問是否允許存取本機網路，請選允許。'); }
+    for (let n = 0; ; n++) {                                      // 橋接程式偶爾中斷時會在 1 分鐘內自動重啟：先每 5 秒重試，最多約 75 秒，不要馬上報錯
+      try { r = await fetch(base + '/ask', { method:'POST', headers:{ 'content-type':'application/json', Authorization:'Bearer ' + S.aiKey }, body:JSON.stringify({ system, user, model:S.aiModel || undefined }) }); break; }
+      catch (e) { if (n < 15) { const l = $('#aiStatusLine'); if (l) l.textContent = '橋接程式重新啟動中，稍等一下（最多約 1 分鐘）…'; await new Promise(ok => setTimeout(ok, 5000)); continue; }
+    throw new Error('連不到本機橋接程式（' + base + '）。它通常 1 分鐘內會自動重啟，請稍後再按一次；一直出現的話，執行 start-claude-bridge.bat（或到「設定」按「綁定我的 Claude 帳號」檢查狀態）；若網頁放在 https 網站，瀏覽器可能會詢問是否允許存取本機網路，請選允許。'); }
+    }
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.error || ('橋接程式錯誤 HTTP ' + r.status));
     return j.text || '';
@@ -2164,7 +2167,7 @@ async function mascotCheck(){                                     // 打開 AI �
   if (S.aiProvider !== 'bridge') return setMascot('idle', null, true);
   const base = (S.aiUrl || 'http://127.0.0.1:8787').replace(/\/+$/, '').replace(/\/(ask|health)$/, '');
   try { const r = await fetch(base + '/health', { headers:{ Authorization:'Bearer ' + S.aiKey } }); setMascot(r.ok ? 'idle' : 'off', r.ok ? null : '橋接程式回應異常：請到「設定」重新綁定', true); }
-  catch { setMascot('off', '連不到本機橋接程式：通常 5 分鐘內會自動重啟，或執行 start-claude-bridge.bat', true); }
+  catch { setMascot('off', '連不到本機橋接程式：通常 1 分鐘內會自動重啟，或執行 start-claude-bridge.bat', true); }
 }
 async function copyText(t){
   try { await navigator.clipboard.writeText(t); toast('已複製'); }

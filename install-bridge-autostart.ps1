@@ -7,7 +7,7 @@ $arg  = "-NoProfile -WindowStyle Hidden -Command `"Set-Location -LiteralPath '$d
 $action  = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument $arg -WorkingDirectory $dir
 $logon   = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
 # watchdog: re-check every 5 min; if the bridge stopped (sleep, crash, window closed) the task starts it again. IgnoreNew prevents duplicates.
-$watch   = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 5)
+$watch   = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 1)
 $trigger = @($logon, $watch)
 $set  = New-ScheduledTaskSettingsSet -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit ([TimeSpan]::Zero) -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew
 $prin = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive -RunLevel Limited

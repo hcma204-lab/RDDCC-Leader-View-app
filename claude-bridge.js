@@ -36,6 +36,13 @@ function loadToken() {
   return t;
 }
 const TOKEN = loadToken();
+/* 不被零星的中斷訊號關掉：曾發生 Claude 子程式結束時對同一個主控台送出 Ctrl+C／Ctrl+Break，連帶讓橋接程式結束（代碼 0xC000013A）。
+ * 只收到一次就忽略；手動執行時 3 秒內連按兩次 Ctrl+C 才會關閉。 */
+let lastSig = 0;
+for (const sig of ['SIGINT', 'SIGBREAK']) process.on(sig, () => {
+  if (Date.now() - lastSig < 3000) process.exit(0);
+  lastSig = Date.now(); console.log(`[${new Date().toLocaleTimeString()}] 收到 ${sig}，已忽略（要關閉請 3 秒內再按一次 Ctrl+C，或直接關掉視窗）`);
+});
 const safeEqual = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); };
 
 /* ── 找 claude 執行檔：環境變數 → PATH → Claude 桌面 App 內嵌版本（Windows）── */
@@ -59,14 +66,27 @@ function findClaude() {
   }
   return null;
 }
-const CLAUDE = findClaude();
+let CLAUDE = findClaude();
+const claudeBin = () => { if (!CLAUDE || !fs.existsSync(CLAUDE)) CLAUDE = findClaude(); return CLAUDE; };   // Claude App 更新後舊版路徑會消失，重新尋找
 const useShell = () => /\.(cmd|bat)$/i.test(CLAUDE || '');
+const ISOLATE = { windowsHide: true, detached: true };              // 子程式用自己的（隱藏）主控台，它的中斷訊號傳不到橋接程式
 
 /* 登入狀態（Claude 桌面 App 的登入不會自動分享給單獨執行的 Claude Code，需要用 login-claude.bat 登入一次）*/
 function loginState() {
   if (!CLAUDE) return null;
   const r = spawnSync(CLAUDE, ['auth', 'status'], { cwd: WORKDIR, encoding: 'utf8', timeout: 15000, windowsHide: true, shell: useShell() });
   try { return JSON.parse(r.stdout).loggedIn === true; } catch { return null; }
+}
+function loginStateAsync() {
+  return new Promise(res => {
+    if (!claudeBin()) return res(null);
+    let out = '';
+    const c = spawn(CLAUDE, ['auth', 'status'], { cwd: WORKDIR, shell: useShell(), stdio: ['ignore', 'pipe', 'ignore'], ...ISOLATE });
+    const t = setTimeout(() => { try { c.kill(); } catch {} res(null); }, 15000);
+    c.stdout.setEncoding('utf8').on('data', d => out += d);
+    c.on('error', () => { clearTimeout(t); res(null); });
+    c.on('close', () => { clearTimeout(t); try { res(JSON.parse(out).loggedIn === true); } catch { res(null); } });
+  });
 }
 
 if (process.argv.includes('--login')) {                              // node claude-bridge.js --login：用公司帳號登入 Claude（只需一次）
@@ -84,7 +104,8 @@ function runClaude(text, model) {
   return new Promise((resolve, reject) => {
     const args = ['-p', '--output-format', 'text', '--tools', '', '--no-session-persistence'];
     if (model && /^[\w.\-\[\]]+$/.test(model)) args.push('--model', model);
-    const child = spawn(CLAUDE, args, { cwd: WORKDIR, windowsHide: true, shell: useShell() });
+    if (!claudeBin()) return reject(new Error('在這台電腦上找不到 Claude。'));
+    const child = spawn(CLAUDE, args, { cwd: WORKDIR, shell: useShell(), ...ISOLATE });
     let out = '', err = '', done = false;
     const finish = (fn, v) => { if (!done) { done = true; clearTimeout(timer); fn(v); } };
     const timer = setTimeout(() => { try { child.kill(); } catch {} finish(reject, new Error('Claude 回應逾時（超過 ' + Math.round(TIMEOUT_MS / 1000) + ' 秒）')); }, TIMEOUT_MS);
@@ -111,11 +132,11 @@ const SELF_ORIGINS = ['http://127.0.0.1:' + PORT, 'http://localhost:' + PORT];
 const sameOrigin = req => SELF_ORIGINS.includes(req.headers.origin) && (!req.headers['sec-fetch-site'] || req.headers['sec-fetch-site'] === 'same-origin');
 const parseOrigin = s => { try { const u = new URL(String(s)); return (u.protocol === 'https:' || u.protocol === 'http:') && u.origin === String(s).replace(/\/+$/, '') ? u.origin : null; } catch { return null; } };
 let loginCache = { t: 0, v: null }, loginProc = null;
-const loginStateCached = () => { if (Date.now() - loginCache.t > 2500) loginCache = { t: Date.now(), v: loginState() }; return loginCache.v; };
+const loginStateCached = async () => { if (Date.now() - loginCache.t > 2500) loginCache = { t: Date.now(), v: await loginStateAsync() }; return loginCache.v; };
 function startLogin() {                                              // 代使用者執行 claude auth login --sso（會自動開瀏覽器）
   if (loginProc) return 'running';
-  if (!CLAUDE) return 'noclaude';
-  loginProc = spawn(CLAUDE, ['auth', 'login', '--sso'], { cwd: WORKDIR, stdio: 'ignore', windowsHide: true, shell: useShell() });
+  if (!claudeBin()) return 'noclaude';
+  loginProc = spawn(CLAUDE, ['auth', 'login', '--sso'], { cwd: WORKDIR, stdio: 'ignore', shell: useShell(), ...ISOLATE });
   const kill = setTimeout(() => { try { loginProc && loginProc.kill(); } catch {} }, 5 * 60 * 1000);
   loginProc.on('close', () => { clearTimeout(kill); loginProc = null; loginCache.t = 0; });
   loginProc.on('error', () => { clearTimeout(kill); loginProc = null; });
@@ -158,7 +179,7 @@ $('ba').onclick=function(){
 </script></body></html>`;
 
 /* ── HTTP 伺服器 ── */
-const server = http.createServer((req, res) => {
+const server = http.createServer(async (req, res) => {
   const hostHdr = String(req.headers.host || '').toLowerCase();
   if (hostHdr !== '127.0.0.1:' + PORT && hostHdr !== 'localhost:' + PORT) { res.writeHead(403); return res.end('forbidden host'); }   // 擋 DNS rebinding
   const origin = req.headers.origin;
@@ -178,7 +199,7 @@ const server = http.createServer((req, res) => {
   }
   if (req.method === 'GET' && url === '/favicon.ico') { res.writeHead(204); return res.end(); }
   if (req.method === 'GET' && url === '/status')                      // 不需連線碼、不含機密：讓網頁偵測橋接是否啟動、Claude 是否已登入
-    return send(200, { bridge: true, version: 2, claude: !!CLAUDE, loggedIn: loginStateCached(), loginRunning: !!loginProc });
+    return send(200, { bridge: true, version: 2, claude: !!CLAUDE, loggedIn: await loginStateCached(), loginRunning: !!loginProc });
   if (req.method === 'GET' && url === '/pair') {
     const o = parseOrigin(new URL(req.url, 'http://x').searchParams.get('origin'));
     if (!o) { res.writeHead(400, { 'content-type': 'text/plain; charset=utf-8' }); return res.end('網頁來源不正確（只支援 http／https 網址；用 file:// 開啟的頁面請手動貼連線碼）。'); }
@@ -188,7 +209,7 @@ const server = http.createServer((req, res) => {
   }
   if (req.method === 'POST' && (url === '/pair/token' || url === '/pair/login')) {
     if (!sameOrigin(req)) return sendPlain(403, { error: '只接受橋接配對視窗本身的請求' });
-    if (url === '/pair/token') return loginStateCached() === true ? sendPlain(200, { token: TOKEN }) : sendPlain(409, { error: '請先完成 Claude 登入' });
+    if (url === '/pair/token') return (await loginStateCached()) === true ? sendPlain(200, { token: TOKEN }) : sendPlain(409, { error: '請先完成 Claude 登入' });
     const r = startLogin();
     return sendPlain(r === 'noclaude' ? 500 : 200, r === 'noclaude' ? { error: '找不到 Claude' } : { status: r });
   }
@@ -196,7 +217,7 @@ const server = http.createServer((req, res) => {
   const given = (req.headers.authorization || '').replace(/^Bearer\s+/i, '').trim();
   if (!safeEqual(given, TOKEN)) return send(401, { error: '連線碼不正確或已更換。請到儀表板「設定」按「綁定我的 Claude 帳號」重新綁定。' });
 
-  if (req.method === 'GET' && req.url.startsWith('/health')) return send(200, { ok: true, claude: !!CLAUDE, loggedIn: loginState(), busy });
+  if (req.method === 'GET' && req.url.startsWith('/health')) return send(200, { ok: true, claude: !!CLAUDE, loggedIn: await loginStateCached(), busy });
   if (!(req.method === 'POST' && req.url.startsWith('/ask'))) return send(404, { error: '不支援的路徑' });
   if (!CLAUDE) return send(500, { error: '在這台電腦上找不到 Claude。請先安裝並登入 Claude 桌面 App 或 Claude Code，或設定環境變數 CLAUDE_BIN 指向 claude 執行檔。' });
   if (busy) return send(429, { error: '橋接程式正在處理上一個請求，請稍後再試。' });
