@@ -5,7 +5,10 @@ $dir  = Split-Path -Parent $MyInvocation.MyCommand.Path
 $node = (Get-Command node -ErrorAction Stop).Source
 $arg  = "-NoProfile -WindowStyle Hidden -Command `"Set-Location -LiteralPath '$dir'; & '$node' claude-bridge.js`""
 $action  = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument $arg -WorkingDirectory $dir
-$trigger = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
+$logon   = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
+# watchdog: re-check every 5 min; if the bridge stopped (sleep, crash, window closed) the task starts it again. IgnoreNew prevents duplicates.
+$watch   = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 5)
+$trigger = @($logon, $watch)
 $set  = New-ScheduledTaskSettingsSet -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit ([TimeSpan]::Zero) -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew
 $prin = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive -RunLevel Limited
 Register-ScheduledTask -TaskName 'ClaudeBridgeDashboard' -Action $action -Trigger $trigger -Settings $set -Principal $prin -Description 'Claude bridge for the dashboard (local only, 127.0.0.1)' -Force | Out-Null
