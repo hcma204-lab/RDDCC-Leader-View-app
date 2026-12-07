@@ -149,7 +149,12 @@ async function analyze() {
           lastMeeting: M.lastMeeting, nextMeetingEstimate: M.nextMeeting, openMeetingTodos: M.openTodos.length };
       } catch (e) { biweekly = { error: '讀取雙週會看板失敗：' + e.message }; }
     }
-    return out({ ...base, systemRequests, biweekly,
+    const Y = A.mine, my = i => ({ ...sm(i), type: i.type, suggestion: i.myAct });   // 主管自己的任務（同 monday「Michael_待辦」檢視）
+    const myTasks = { dueSoon: Y.soon.map(i => ({ ...my(i), dueInDays: i.dueIn, urgent: i.dueIn <= E.CONFIG.mine.alertDays })), overdue: Y.overdue.map(my),
+      needDecision: Y.heldAlert.map(my), readyToClose: Y.ready.map(my),
+      counts: { overdue: Y.overdue.length, dueWithin7Days: Y.soon.length, pausedOrNotStarted: Y.held.length, running: Y.run.length, inReview: Y.inReview.length },
+      viewUrl: E.CONFIG.mine.viewUrl };
+    return out({ ...base, myTasks, systemRequests, biweekly,
       decisions: A.decisions.slice(0, 8).map(d => d.kind === 'review'
         ? { type: 'review_backlog', severity: d.sev, headline: d.headline, byOwner: Object.fromEntries(Object.entries(d.dist).map(([o, n]) => [E.shortName(o), n])) }
         : d.kind === 'subconfirm'
@@ -171,6 +176,8 @@ async function analyze() {
       dueToday: live.filter(i => i.dueIn === 0),
       dueSoonNoUpdate: live.filter(i => i.dueIn >= 1 && i.dueIn <= 3 && i.isRunning && i.inactive >= K.preDueNoUpdateDays),
       newlyOverdue: live.filter(i => i.dueIn === -1) };
+    const seenIds = new Set(Object.values(cats).flat().map(i => i.id));                       // 你自己的任務：3 天內到期就提醒（不管有沒有更新）
+    cats.myDueSoon = A.mine.urgent.filter(i => i.dueIn >= 1 && !seenIds.has(i.id));
     let st = {}; try { st = JSON.parse(fs.readFileSync(STATE_FILE, 'utf8')); } catch {}
     const recent = new Set(Object.entries(st).filter(([d]) => E.diffDays(d, today) <= 3 && d !== today).flatMap(([, v]) => v));   // 近 3 天已預警過的（id|類別）
     const result = {}, nowKeys = [];
