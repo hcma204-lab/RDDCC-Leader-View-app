@@ -106,6 +106,20 @@ header.top .sub{color:var(--ink2);font-size:13px}
 /* KPI */
 .kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:10px}
 .kpis.five{grid-template-columns:repeat(5,1fr)}
+.kpis.four{grid-template-columns:repeat(4,1fr);margin-bottom:12px} .kpis.four .kpi .n{font-size:30px}
+.kpis.four .kpi[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.card h2 .sp{flex:1}
+.ms-row{display:grid;grid-template-columns:110px minmax(0,1fr) 260px;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--grid)}
+.ms-row:first-of-type{border-top:0}
+.ms-name{font-weight:600;font-size:14px}
+.ms-pills{display:flex;flex-wrap:wrap;gap:6px}
+.ms-act{font-size:13.5px;color:var(--muted);text-align:right}
+.ms-act.mt-crit{color:var(--crit-ink);font-weight:600} .ms-act.mt-warn{color:var(--warn-ink);font-weight:600}
+.pill.mt-crit b{color:var(--crit)} .pill.mt-warn b{color:var(--warn-ink)}
+.mstrip,#srCard,#bwCard{margin-bottom:16px}
+.bw-dist{gap:6px;margin-top:12px} .bw-dist .note{margin:0 2px 0 6px}
+@media (max-width:820px){.ms-row{grid-template-columns:1fr}.ms-act{text-align:left}}
+@media (max-width:640px){.kpis.four{grid-template-columns:repeat(2,1fr)}}
 .kpi{background:var(--surface);border:1px solid var(--ring);border-radius:14px;padding:14px 16px;text-align:left;display:block;width:100%;position:relative}
 .kpi:hover{border-color:var(--axis)}
 .kpi .n{font-size:40px;font-weight:700;line-height:1.05;font-variant-numeric:tabular-nums}
@@ -467,13 +481,14 @@ dialog,.drawer{background-image:linear-gradient(180deg,var(--card-top),var(--car
     <button class="tab" role="tab" data-act="view" data-view="dash">儀表板</button>
     <button class="tab" role="tab" data-act="view" data-view="viz">視覺總覽</button>
     <button class="tab" role="tab" data-act="view" data-view="weekly">週會週報</button>
+    <button class="tab" role="tab" data-act="view" data-view="monday">monday 需求</button>
     <button class="tab" role="tab" data-act="view" data-view="gm">總經理視角</button>
     <button class="tab" role="tab" data-act="view" data-view="impact">成效</button>
   </nav>
   <div id="banner"></div>
   <main id="main"></main>
   <div class="note foot-links"><button type="button" class="linkb" data-calc="all">所有數字的計算方式</button>　<button type="button" class="linkb" data-act="gov">資料與 AI 使用說明</button></div>
-  <div class="note kbd-hint">快捷鍵：<kbd>1</kbd>–<kbd>5</kbd> 切換頁面　<kbd>/</kbd> 搜尋　<kbd>R</kbd> 重新整理　<kbd>A</kbd> AI 助理　<kbd>Esc</kbd> 關閉面板</div>
+  <div class="note kbd-hint">快捷鍵：<kbd>1</kbd>–<kbd>6</kbd> 切換頁面　<kbd>/</kbd> 搜尋　<kbd>R</kbd> 重新整理　<kbd>A</kbd> AI 助理　<kbd>Esc</kbd> 關閉面板</div>
 </div>
 
 <aside class="drawer" id="drawer" aria-label="Micai（AI 助理）">
@@ -694,6 +709,31 @@ const CONFIG = {
   // AI 排程任務的產出位置（monday 輸出看板「🤖 主管晨報與預警」）：排程任務把 Claude 寫的晨報／摘要存到這裡，儀表板自動顯示最新一則
   aiOutput: { boardId: 5032495755, items: { daily:'2908659715', alert:'2908659716', silent:'2908673983', meeting:'2910509768', gm:'2910509455' } },
 
+  // monday 系統調整需求（CF-monday系統調整需求 看板）：同仁提出 monday 優化需求 → 主管在「需求審核」群組審核、填預計完成日，
+  // 再把「✏️審核狀態」改成「需求審核完成」（自動化會移到「調整中」）。屬單位內部事務，只在首頁與晨報出現，不進總經理頁。
+  sysReq: {
+    boardId: 5027713871,
+    groups: { review:'group_mm28v4n6', adjusting:'group_mm28mcta', confirming:'group_mm281cm1', returned:'group_mm28xhaw', closed:'group_mkqrsr6j' },
+    columns: { applicant:'person', type:'color_mm27hydc', progress:'color_mkqr8rta', applyDate:'date_mm284qs0', needDate:'date_mm2md8m7', reviewState:'color_mm283pfh',
+      eta:'date_mm2m4ttb', reviewDate:'date_mm28e4c6', adjuster:'multiple_person_mkqrgwn1', adjustDone:'date_mkvf56br', closeDate:'date_mkvf4fva' },
+    reviewSlaDays: 2,        // 送審後超過幾個工作天還沒審 → 標紅
+    needSoonDays: 3,         // 申請者的「需求日期」在幾天內（或已過）→ 優先審
+    confirmStaleDays: 7,     // 調整完成後超過幾天申請者還沒確認結案 → 提醒催結案
+    statsDays: 90,           // 審核天數、準時完成率的統計期間（天）
+  },
+
+  // monday 雙週會（雙週會問題與需求管理 看板）：業務、PM 在雙週會提出操作問題與優化需求，系統管理團隊會前初步評估、會中決議、會後改善，提出者驗收、其主管核准結案。
+  biweekly: {
+    boardId: 5032201982,
+    groups: { draft:'group_mm8ywrvg', mgr:'topics', meeting:'group_title', improving:'group_mkqr8kb5', accept:'group_mm921ay5', closed:'group_mkqrsr6j' },
+    columns: { overall:'color_mm8v49yd', unit:'color_mm97fa7', proposer:'multiple_person_mkqrgwn1', type:'dropdown_mm8v2sv3', proposeDate:'date_mm8y21nx', eta:'date_mm8v6h6j',
+      sysDone:'date_mm8yddpb', closeDate:'date_mm8yk0q2', assess:'color_mm8zj6e1', proposerState:'color_mm8vv4eg', mgrState:'color_mm8v15m5' },
+    subColumns: { status:'status', date:'date0', todo:'long_text_mm8vyck8' },   // 子項目＝每次會議的討論紀錄
+    assessedLabels: ['可調整', '需跨部門討論', '需原廠／IT 協助', '可直接回覆', '建議安排教學', '暫不調整'],   // 「系統團隊_初步評估」選了這些才算會前已評估
+    acceptStaleDays: 7,      // 改善完成後超過幾天還沒驗收結案 → 提醒
+    cycleDays: 14,           // 雙週會週期：下次會議＝最近一次會議紀錄日期＋14 天
+  },
+
   // 視覺總覽
   viz: { ganttPastDays: 90, ganttFutureChoices: [90, 180, 365], ganttFutureDays: 180, flowWeeks: 10 },
 };
@@ -761,7 +801,7 @@ function md(text){                                            // 極簡 markdown
 const S = Object.assign({ token:'', boardId:String(CONFIG.monday.boardId), aiProvider:'none', aiUrl:'', aiKey:'', aiModel:'', demo:false, auto:false, notify:false, remember:true, mascotMotion:true },
   (() => { try { return JSON.parse(lsGet('cfdash.settings') || '{}'); } catch { return {}; } })());
 const ST = { items:[], done:[], hist:[], ai:{}, vz:{ future:CONFIG.viz.ganttFutureDays, owner:'', showHeld:true, showReview:true, onlyRisk:true },
-  view:({ '#weekly':'weekly', '#viz':'viz', '#gm':'gm', '#impact':'impact' })[location.hash] || (['viz', 'weekly', 'gm', 'impact'].includes(lsGet('cfdash.view')) ? lsGet('cfdash.view') : 'dash'), wk:{ win:CONFIG.weekly.windowDays, routine:CONFIG.weekly.includeRoutine, owner:'', focus:false }, A:null, tab:'review', filter:'', ownerFilter:'', showAllDec:false, loadedAt:null, error:null, loading:false, aiTab:'brief', aiSel:null, timer:null };
+  view:({ '#weekly':'weekly', '#viz':'viz', '#monday':'monday', '#gm':'gm', '#impact':'impact' })[location.hash] || (['viz', 'weekly', 'monday', 'gm', 'impact'].includes(lsGet('cfdash.view')) ? lsGet('cfdash.view') : 'dash'), wk:{ win:CONFIG.weekly.windowDays, routine:CONFIG.weekly.includeRoutine, owner:'', focus:false }, A:null, tab:'review', filter:'', ownerFilter:'', showAllDec:false, loadedAt:null, error:null, loading:false, aiTab:'brief', aiSel:null, timer:null };
 
 function saveSettings(){ if (S.remember) lsSet('cfdash.settings', JSON.stringify(S)); else lsDel('cfdash.settings'); }
 
@@ -1188,6 +1228,10 @@ function localBrief(A){
     else if (d.kind === 'review') L.push(`- ${d.headline}。分佈：${Object.entries(d.dist).sort((a,b)=>b[1]-a[1]).map(([o,n]) => `${shortName(o)} ${n}`).join('、')}。等待原因：${reasonCount(d.review).map(([r, n]) => `${r} ${n}`).join('、')}`);
     else L.push(`- ${d.item.name}（${shortName(d.item.owner)}）：${d.headline}`);
   });
+  const SR = typeof ST !== 'undefined' && ST.sr;
+  if (SR) L.push('', '**monday 系統調整需求**', ...sysReqLines(SR));
+  const BW = typeof ST !== 'undefined' && ST.bw;
+  if (BW) L.push('', '**monday 雙週會**', ...bwLines(BW));
   L.push('', '**二、7 天內到期**');
   if (!A.upcoming.length) L.push('- 無'); A.upcoming.slice(0, 8).forEach(i => L.push(`- ${i.name}｜${dueEnd(i)}｜${shortName(i.owner)}`));
   L.push('', '**三、逾期總覽**', `- 輕度 ${A.bands.mild.length}、中度 ${A.bands.mid.length}、嚴重 ${A.bands.severe.length}`);
@@ -1198,6 +1242,108 @@ function localBrief(A){
   return L.join('\n');
 }
 const shortName = o => String(o).replace(/^[A-Za-z.]+_/, '');
+
+/* ── monday 系統調整需求（另一張看板，唯讀）── */
+const bizGap = (a, b) => { if (!a || !b || b <= a) return 0; let n = 0, d = addDays(a, 1); for (let g = 0; d <= b && g < 800; g++, d = addDays(d, 1)) { const w = new Date(d + 'T00:00:00Z').getUTCDay(); if (w >= 1 && w <= 5) n++; } return n; };   // a 之後到 b 經過的工作天（當天＝0）
+async function fetchSysReq(){
+  const R = CONFIG.sysReq;
+  const d = await mondayQuery(`query($b:[ID!]){ boards(ids:$b){ items_page(limit:500){ items{ id name url created_at group{id} column_values(ids:${JSON.stringify(Object.values(R.columns))}){id text} } } } }`, { b:[String(R.boardId)] });
+  const p = d.boards && d.boards[0] && d.boards[0].items_page;
+  if (!p) throw new Error('看不到「CF-monday系統調整需求」看板');
+  return p.items.map(normSysReq);
+}
+function normSysReq(raw){
+  const C = CONFIG.sysReq.columns, G = CONFIG.sysReq.groups, cv = {};
+  (raw.column_values || []).forEach(c => cv[c.id] = (c.text || '').trim());
+  const t = k => cv[C[k]] || '', d = k => t(k).slice(0, 10) || null, g = raw.group && raw.group.id;
+  const stage = g === G.review ? 'review' : g === G.adjusting ? 'adjusting' : g === G.confirming ? 'confirming' : g === G.returned ? 'returned' : 'closed';
+  return { id:raw.id, name:raw.name, url:raw.url, stage, applicant:t('applicant'), type:t('type'), progress:t('progress'), voided:/作廢/.test(t('progress')),
+    applyDate:d('applyDate') || (raw.created_at ? toTpeDate(raw.created_at) : null), needDate:d('needDate'), reviewState:t('reviewState'), eta:d('eta'),
+    reviewDate:d('reviewDate'), adjuster:t('adjuster'), adjustDone:d('adjustDone'), closeDate:d('closeDate') };
+}
+function sysReqModel(list, today){
+  const R = CONFIG.sysReq, live = list.filter(i => !i.voided);
+  const review = live.filter(i => i.stage === 'review').map(i => {
+    const wait = bizGap(i.applyDate, today), needIn = i.needDate ? diffDays(today, i.needDate) : null, why = [];
+    if (wait > R.reviewSlaDays) why.push(`超過 ${R.reviewSlaDays} 個工作天未審`);
+    if (needIn !== null && needIn <= R.needSoonDays) why.push(needIn < 0 ? `需求日期已過 ${-needIn} 天` : needIn === 0 ? '需求日期是今天' : `需求日期剩 ${needIn} 天`);
+    return { ...i, wait, needIn, why, sev:why.length ? 'crit' : 'warn' };
+  }).sort((a, b) => (a.sev === 'crit' ? 0 : 1) - (b.sev === 'crit' ? 0 : 1) || b.wait - a.wait);
+  const adjusting = live.filter(i => i.stage === 'adjusting').map(i => ({ ...i, late:i.eta && i.eta < today ? diffDays(i.eta, today) : 0, etaIn:i.eta ? diffDays(today, i.eta) : null }))
+    .sort((a, b) => (a.eta || '9999') < (b.eta || '9999') ? -1 : 1);
+  const confirming = live.filter(i => i.stage === 'confirming').map(i => ({ ...i, idle:i.adjustDone ? diffDays(i.adjustDone, today) : null })).sort((a, b) => (b.idle || 0) - (a.idle || 0));
+  const since = addDays(today, -R.statsDays);
+  const rv = list.filter(i => i.reviewDate && i.reviewDate >= since && i.applyDate && i.reviewDate >= i.applyDate).map(i => bizGap(i.applyDate, i.reviewDate)).sort((x, y) => x - y);
+  const fin = list.filter(i => i.adjustDone && i.adjustDone >= since && i.eta), ok = fin.filter(i => i.adjustDone <= i.eta).length;
+  const mid = rv.length ? (rv.length % 2 ? rv[rv.length >> 1] : (rv[rv.length / 2 - 1] + rv[rv.length / 2]) / 2) : null;
+  return { today, review, adjusting, confirming, returned:live.filter(i => i.stage === 'returned'),
+    lateAdj:adjusting.filter(i => i.late > 0), noEta:adjusting.filter(i => !i.eta), staleConf:confirming.filter(i => i.idle !== null && i.idle > R.confirmStaleDays),
+    closedRecent:list.filter(i => i.stage === 'closed' && !i.voided && i.closeDate && diffDays(i.closeDate, today) >= 0 && diffDays(i.closeDate, today) <= 30).sort((a, b) => a.closeDate < b.closeDate ? 1 : -1),
+    stats:{ reviewMed:mid, reviewN:rv.length, onTimePct:fin.length ? Math.round(ok / fin.length * 100) : null, onTimeK:ok, onTimeN:fin.length } };
+}
+/* ── monday 雙週會（另一張看板，唯讀）── */
+async function fetchBiweekly(){
+  const B = CONFIG.biweekly;
+  const d = await mondayQuery(`query($b:[ID!]){ boards(ids:$b){ items_page(limit:500){ items{ id name url created_at group{id} column_values(ids:${JSON.stringify(Object.values(B.columns))}){id text}
+    subitems{ id name url column_values(ids:${JSON.stringify(Object.values(B.subColumns))}){id text} } } } } }`, { b:[String(B.boardId)] });
+  const p = d.boards && d.boards[0] && d.boards[0].items_page;
+  if (!p) throw new Error('看不到「雙週會問題與需求管理」看板');
+  return p.items.map(normBw);
+}
+function normBw(raw){
+  const B = CONFIG.biweekly, C = B.columns, G = B.groups, cv = {};
+  (raw.column_values || []).forEach(c => cv[c.id] = (c.text || '').trim());
+  const t = k => cv[C[k]] || '', d = k => t(k).slice(0, 10) || null, g = raw.group && raw.group.id;
+  const stage = Object.keys(G).find(k => G[k] === g) || 'closed';
+  const meetings = (raw.subitems || []).map(s => { const sv = {}; (s.column_values || []).forEach(c => sv[c.id] = (c.text || '').trim());
+    return { id:s.id, name:s.name, url:s.url, item:raw.name, status:sv[B.subColumns.status] || '', date:(sv[B.subColumns.date] || '').slice(0, 10) || null, todo:sv[B.subColumns.todo] || '' }; });
+  return { id:raw.id, name:raw.name, url:raw.url, stage, overall:t('overall'), unit:t('unit') || '未填單位', proposer:t('proposer'), type:t('type') || '未分類',
+    proposeDate:d('proposeDate') || (raw.created_at ? toTpeDate(raw.created_at) : null), eta:d('eta'), sysDone:d('sysDone'), closeDate:d('closeDate'),
+    assess:t('assess'), assessed:B.assessedLabels.includes(t('assess')), meetings };
+}
+function bwModel(list, today){
+  const B = CONFIG.biweekly, by = s => list.filter(i => i.stage === s);
+  const agenda = by('meeting').sort((a, b) => (a.assessed ? 1 : 0) - (b.assessed ? 1 : 0) || ((a.proposeDate || '') < (b.proposeDate || '') ? -1 : 1));
+  const improving = by('improving').map(i => ({ ...i, late:i.eta && i.eta < today ? diffDays(i.eta, today) : 0, etaIn:i.eta ? diffDays(today, i.eta) : null })).sort((a, b) => (a.eta || '9999') < (b.eta || '9999') ? -1 : 1);
+  const accept = by('accept').map(i => ({ ...i, idle:i.sysDone ? diffDays(i.sysDone, today) : null })).sort((a, b) => (b.idle || 0) - (a.idle || 0));
+  const closed = by('closed').sort((a, b) => (a.closeDate || '') < (b.closeDate || '') ? 1 : -1);
+  const count = f => Object.entries(list.reduce((o, i) => { const k = f(i); o[k] = (o[k] || 0) + 1; return o; }, {})).sort((a, b) => b[1] - a[1]);
+  const meetings = list.flatMap(i => i.meetings).filter(m => m.date).sort((a, b) => a.date < b.date ? 1 : -1);
+  const last = meetings.length ? meetings[0].date : null;
+  let next = last ? addDays(last, B.cycleDays) : null; for (let g = 0; next && next < today && g < 60; g++) next = addDays(next, B.cycleDays);   // 推算值：跳過已過的日期
+  return { today, total:list.length, draft:by('draft'), mgr:by('mgr'), agenda, unassessed:agenda.filter(i => !i.assessed), improving,
+    lateImp:improving.filter(i => i.late > 0), noEta:improving.filter(i => !i.eta), accept, staleAcc:accept.filter(i => i.idle !== null && i.idle > B.acceptStaleDays), closed,
+    done:closed.filter(i => /結案/.test(i.overall)).length, dropped:closed.filter(i => /不須執行|暫緩/.test(i.overall)).length,
+    byUnit:count(i => i.unit), byType:count(i => i.type), ai:list.filter(i => /AI/.test(i.type)).length,
+    meetings, lastMeeting:last, nextMeeting:next,
+    openTodos:meetings.filter(m => m.todo && m.status !== '已完成') };
+}
+function bwLines(M){                                              // 晨報（本機版）用的文字
+  const L = [];
+  if (M.agenda.length) L.push(`- 待雙週會討論 ${M.agenda.length} 件${M.unassessed.length ? `，其中 ${M.unassessed.length} 件系統團隊還沒初步評估：${M.unassessed.map(i => i.name).join('、')}` : '（都已初步評估）'}${M.nextMeeting ? `；下次會議約 ${M.nextMeeting}` : ''}`);
+  M.lateImp.forEach(i => L.push(`- 改善逾期：${i.name}（預計 ${i.eta}，已過 ${i.late} 天）`));
+  if (M.noEta.length) L.push(`- 改善中但沒填預計完成日：${M.noEta.map(i => i.name).join('、')}`);
+  if (M.staleAcc.length) L.push(`- 改善完成超過 ${CONFIG.biweekly.acceptStaleDays} 天還沒驗收結案：${M.staleAcc.map(i => `${i.name}（${i.idle} 天）`).join('、')}`);
+  if (!L.length) L.push('- 無待辦');
+  return L;
+}
+function bwAgendaText(M){                                         // 「複製會議議程」：可直接貼到 Teams／Email
+  const L = [`【monday 雙週會議程】${M.nextMeeting ? '約 ' + M.nextMeeting + '｜' : ''}共 ${M.agenda.length} 個議題`];
+  M.agenda.forEach((i, k) => L.push(`${k + 1}. ${i.name}｜${i.unit}・${shortName(i.proposer || '')}｜${i.type}｜初步評估：${i.assessed ? i.assess : '尚未評估'}`));
+  if (M.improving.length) { L.push('', '【追蹤：改善中】'); M.improving.forEach(i => L.push(`- ${i.name}｜預計 ${i.eta || '未填'}${i.late ? `（逾期 ${i.late} 天）` : ''}`)); }
+  if (M.accept.length) { L.push('', '【追蹤：待驗收】'); M.accept.forEach(i => L.push(`- ${i.name}｜${shortName(i.proposer || '')}｜系統完成 ${i.sysDone || '—'}`)); }
+  if (M.openTodos.length) { L.push('', '【上次會議待辦】'); M.openTodos.slice(0, 10).forEach(m => L.push(`- ${m.item}：${m.todo.replace(/\s+/g, ' ').slice(0, 80)}`)); }
+  return L.join('\n');
+}
+function sysReqLines(M){                                         // 晨報（本機版）用的文字
+  const L = [], R = CONFIG.sysReq;
+  if (!M.review.length) L.push('- 待你審核：無');
+  M.review.forEach(i => L.push(`- 待你審核：${i.name}（${shortName(i.applicant)}，${i.type || '未分類'}）已等 ${i.wait} 個工作天${i.needDate ? `，需求日期 ${i.needDate}` : ''}${i.why.length ? '，' + i.why.filter(w => !/^超過/.test(w)).join('、') : ''}`.replace(/，$/, '')));
+  M.lateAdj.forEach(i => L.push(`- 調整逾期：${i.name}（預計 ${i.eta} 完成，已過 ${i.late} 天）`));
+  M.noEta.forEach(i => L.push(`- 已核准但沒填預計完成日：${i.name}`));
+  if (M.staleConf.length) L.push(`- 調整完成超過 ${R.confirmStaleDays} 天、申請者還沒確認結案 ${M.staleConf.length} 件：${M.staleConf.slice(0, 4).map(i => `${i.name}（${shortName(i.applicant)}，${i.idle} 天）`).join('、')}`);
+  return L;
+}
 
 /* ═══════════════════════════════════════════════════════════
    6. 示範資料（假資料，隨今天日期滾動）
@@ -1274,6 +1420,37 @@ function demoDone(today){
     reviewDate:addDays(today, Math.min(0, d + (k % 3 === 0 ? (k > 9 ? 12 : 6) : 2))), actStart:addDays(today, d - 4 - (k * 3) % 9), actEnd:addDays(today, d),   // 示範：審核天數不一
     hasDesc:true, fileCount:1, reqConfirmed:true, commentDates:[], keyPoints:'已完成並歸檔。', keyPointsAt:addDays(today, d) }));
 }
+function demoSysReq(today){                                     // 示範：系統調整需求看板
+  const r = (name, stage, o) => ({ id:'demosr' + name.length + stage, name, url:'#', stage, applicant:o.who, type:o.type, progress:'', voided:false,
+    applyDate:addDays(today, o.apply), needDate:o.need === undefined ? null : addDays(today, o.need), reviewState:'', eta:o.eta === undefined ? null : addDays(today, o.eta),
+    reviewDate:o.rv === undefined ? null : addDays(today, o.rv), adjuster:'', adjustDone:o.ad === undefined ? null : addDays(today, o.ad), closeDate:o.cl === undefined ? null : addDays(today, o.cl) });
+  return [
+    r('示範：請購單新增欄位', 'review', { who:'同仁甲', type:'欄位調整', apply:-6, need:-1 }),
+    r('示範：開放報告檢視權限', 'review', { who:'同仁乙', type:'版面權限相關', apply:-1, need:10 }),
+    r('示範：聯繫單流程調整', 'adjusting', { who:'同仁丙', type:'流程調整', apply:-20, rv:-18, eta:-3 }),
+    r('示範：儀表板新增圖表', 'adjusting', { who:'同仁丁', type:'儀錶板設定', apply:-8, rv:-7, eta:6 }),
+    r('示範：表單用語統一', 'confirming', { who:'同仁甲', type:'monday.doc表單調整', apply:-60, rv:-58, eta:-50, ad:-52 }),
+    r('示範：開單權限', 'confirming', { who:'同仁戊', type:'版面權限相關', apply:-6, rv:-5, eta:-2, ad:-3 }),
+    r('示範：新增機台管理版面', 'closed', { who:'同仁乙', type:'新增版面', apply:-40, rv:-39, eta:-25, ad:-28, cl:-20 }),
+    r('示範：欄位新增狀態', 'closed', { who:'同仁丙', type:'欄位調整', apply:-30, rv:-26, eta:-22, ad:-20, cl:-15 }),
+  ];
+}
+function demoBw(today){                                          // 示範：雙週會看板
+  const r = (name, stage, o) => ({ id:'demobw' + name.length + stage, name, url:'#', stage, overall:o.ov || '', unit:o.unit, proposer:o.who, type:o.type,
+    proposeDate:addDays(today, o.p), eta:o.eta === undefined ? null : addDays(today, o.eta), sysDone:o.sd === undefined ? null : addDays(today, o.sd), closeDate:o.cl === undefined ? null : addDays(today, o.cl),
+    assess:o.as || '待確認', assessed:CONFIG.biweekly.assessedLabels.includes(o.as), meetings:(o.m || []).map(([dd, st, todo], k) => ({ id:name + k, name:'雙週會', url:'#', item:name, status:st, date:addDays(today, dd), todo })) });
+  return [
+    r('示範：競品登記表', 'meeting', { unit:'窗簾業務三課', who:'業務甲', type:'流程優化', p:-4 }),
+    r('示範：開發計畫表好讀一點', 'meeting', { unit:'窗簾業務三課', who:'業務甲', type:'基礎操作', p:-4, as:'可直接回覆' }),
+    r('示範：設變主動警示', 'meeting', { unit:'專案管理課', who:'PM 乙', type:'自動化', p:-3 }),
+    r('示範：AI 自動整理客訴', 'meeting', { unit:'窗簾業務一課', who:'業務丙', type:'AI 應用', p:-2, as:'需跨部門討論' }),
+    r('示範：報價單欄位', 'mgr', { unit:'窗簾業務二課', who:'業務丁', type:'Board 設定', p:-1 }),
+    r('示範：樣品追蹤看板', 'improving', { unit:'專案管理課', who:'PM 乙', type:'Board 設定', p:-20, eta:-2, as:'可調整', m:[[-14, '調整中', '系統團隊調整看板欄位，月底前完成']] }),
+    r('示範：通知太多', 'accept', { unit:'窗簾業務一課', who:'業務丙', type:'自動化', p:-30, eta:-12, sd:-10, as:'可調整', m:[[-28, '已完成', '']] }),
+    r('示範：儀表板教學', 'closed', { ov:'結案', unit:'窗簾業務二課', who:'業務丁', type:'教育訓練', p:-40, cl:-15, as:'建議安排教學', m:[[-28, '已完成', '']] }),
+    r('示範：匯出 Excel', 'closed', { ov:'會議決議不須執行', unit:'窗簾業務三課', who:'業務甲', type:'功能建議', p:-35, cl:-28, as:'可直接回覆' }),
+  ];
+}
 function demoDetail(it){
   const seed = Number(it.id.replace(/\D/g, '')) || 1;
   return { desc: it.hasDesc ? '（示範內容）說明了需求背景、處理方式與預期成果。' : '', keyPoints: seed % 2 ? '（示範）已與使用單位確認欄位。' : '',
@@ -1312,6 +1489,94 @@ function onboardCard(){
     <div class="row"><button class="btn primary" data-act="settings">開啟設定</button><button class="btn" data-act="demo">先看示範資料</button><button class="btn" data-act="adminMsg">複製給管理員的說明</button></div></div>`;
 }
 
+/* monday 系統調整需求卡片：四格流程（待你審核／調整中／等申請者確認／近 30 天結案），點格子切換下方清單 */
+function sysReqCard(){
+  const M = ST.sr, R = CONFIG.sysReq;
+  if (!M) return ST.srErr ? `<section class="card"><h2>monday 系統調整需求</h2><div class="note">讀不到看板：${esc(ST.srErr)}</div></section>` : '';
+  const n = M.review.length, crit = M.review.some(i => i.sev === 'crit'), S2 = M.stats;
+  const tab = ST.srTab || (n ? 'review' : M.lateAdj.length || M.noEta.length ? 'adjusting' : M.staleConf.length ? 'confirming' : 'review');
+  const tile = (k, num, l, d, tone) => `<button class="kpi tone-${tone}" data-act="srTab" data-k="${k}" aria-pressed="${tab === k}"><div class="n">${num}</div><div class="l">${l}</div><div class="d">${d}</div></button>`;
+  const ln = i => i.url && i.url !== '#' ? `<a href="${esc(i.url)}" target="_blank" rel="noopener">${esc(i.name)}</a>` : esc(i.name);
+  const who = i => esc(shortName(i.applicant || '—'));
+  const th = a => '<thead><tr>' + a.map(x => `<th>${x}</th>`).join('') + '</tr></thead>';
+  const tb = (h, rows, empty) => rows.length ? `<div class="tw"><table>${th(h)}<tbody>${rows.join('')}</tbody></table></div>` : `<div class="empty">${empty}</div>`;
+  let body = '';
+  if (tab === 'review') body = (n ? `<div class="note">審核步驟：在 monday 先填「✏️預計完成日」，再把「✏️審核狀態」改成「需求審核完成」（自動移到「調整中」並通知）；不做就選「退回提交者」並寫「✏️退回原因」。</div>` : '')
+    + tb(['需求', '申請者', '類型', '送審日', '已等', '需求日期', '預計完成日', '提醒'], M.review.map(i => `<tr><td>${ln(i)}</td><td>${who(i)}</td><td>${esc(i.type || '—')}</td><td class="num">${esc(i.applyDate || '—')}</td><td class="num${i.wait > R.reviewSlaDays ? ' od' : ''}">${i.wait} 個工作天</td><td class="num${i.needIn !== null && i.needIn <= R.needSoonDays ? ' od' : ''}">${esc(i.needDate || '—')}</td><td class="num">${i.eta ? esc(i.eta) : '<span class="chip warn">還沒填</span>'}</td><td>${i.why.length ? i.why.map(w => `<span class="chip crit">${esc(w)}</span>`).join(' ') : '<span class="chip neutral">期限內</span>'}</td></tr>`), '目前沒有等你審核的需求。');
+  else if (tab === 'adjusting') body = tb(['需求', '申請者', '類型', '核准日', '預計完成日', '剩餘／逾期'], M.adjusting.map(i => `<tr><td>${ln(i)}</td><td>${who(i)}</td><td>${esc(i.type || '—')}</td><td class="num">${esc(i.reviewDate || '—')}</td><td class="num">${i.eta ? esc(i.eta) : '<span class="chip warn">沒填</span>'}</td><td class="num${i.late ? ' od' : ''}">${i.eta === null ? '—' : i.late ? `逾期 ${i.late} 天` : i.etaIn === 0 ? '今天' : `剩 ${i.etaIn} 天`}</td></tr>`), '目前沒有調整中的需求。');
+  else if (tab === 'confirming') body = (M.staleConf.length ? `<div class="note">調整完成超過 ${R.confirmStaleDays} 天申請者還沒按「完成結案」：可以提醒申請者確認，或確認已可使用後由管理者協助結案。</div>` : '')
+    + tb(['需求', '申請者', '調整完成日', '等確認'], M.confirming.map(i => `<tr><td>${ln(i)}</td><td>${who(i)}</td><td class="num">${esc(i.adjustDone || '—')}</td><td class="num${i.idle > R.confirmStaleDays ? ' od' : ''}">${i.idle === null ? '—' : i.idle + ' 天'}</td></tr>`), '目前沒有等申請者確認的需求。');
+  else body = tb(['需求', '申請者', '結案日', '審核', '預計 → 實際完成'], M.closedRecent.map(i => { const rd = i.reviewDate && i.applyDate ? bizGap(i.applyDate, i.reviewDate) : null, late = i.eta && i.adjustDone && i.adjustDone > i.eta;
+      return `<tr><td>${ln(i)}</td><td>${who(i)}</td><td class="num">${esc(i.closeDate)}</td><td class="num">${rd === null ? '—' : rd + ' 個工作天'}</td><td class="num${late ? ' od' : ''}">${esc(i.eta || '—')} → ${esc(i.adjustDone || '—')}${late ? '（延誤）' : ''}</td></tr>`; }), '近 30 天沒有結案的需求。');
+  return `<section class="card" id="srCard"><h2>系統調整需求 <small>同仁提出、由你審核的 monday 小調整</small>${calc('sysreq')}<span class="sp"></span><a class="linkb" href="https://chingfeng-bunch.monday.com/boards/${R.boardId}" target="_blank" rel="noopener">開啟看板</a></h2>
+    <div class="kpis four">
+      ${tile('review', n, '待你審核', n ? `最久 ${Math.max(...M.review.map(i => i.wait))} 個工作天` : '沒有積壓', crit ? 'crit' : n ? 'warn' : 'ok')}
+      ${tile('adjusting', M.adjusting.length, '調整中', M.lateAdj.length ? `逾期 ${M.lateAdj.length} 件` : M.noEta.length ? `${M.noEta.length} 件沒填預計完成日` : '都在預計日內', M.lateAdj.length ? 'crit' : M.noEta.length ? 'warn' : 'n')}
+      ${tile('confirming', M.confirming.length, '等申請者確認', M.staleConf.length ? `超過 ${R.confirmStaleDays} 天 ${M.staleConf.length} 件` : '沒有卡住', M.staleConf.length ? 'warn' : 'n')}
+      ${tile('closed', M.closedRecent.length, '近 30 天結案', [S2.reviewMed !== null ? `審核中位數 ${S2.reviewMed} 工作天` : '', S2.onTimePct !== null ? `準時 ${S2.onTimePct}%` : ''].filter(Boolean).join('｜') || '—', 'ok')}
+    </div>${body}</section>`;
+}
+/* 首頁的「monday 需求」精簡卡：兩張看板各一列（流程數字＋一句要處理的事），細節到「monday 需求」頁 */
+function mondayStrip(){
+  const M = ST.sr, B = ST.bw, R = CONFIG.sysReq, BC = CONFIG.biweekly;
+  if (!M && !B && !ST.srErr && !ST.bwErr) return '';
+  const pill = (n, l, tone, data) => `<button class="pill${tone ? ' mt-' + tone : ''}" data-act="mGo" ${data}>${l} <b>${n}</b></button>`;
+  const act = (tone, t) => `<div class="ms-act${tone ? ' mt-' + tone : ''}">${esc(t)}</div>`;
+  const row1 = M ? `<div class="ms-row"><div class="ms-name">系統調整需求</div><div class="ms-pills">
+      ${pill(M.review.length, '待你審核', M.review.some(i => i.sev === 'crit') ? 'crit' : M.review.length ? 'warn' : '', 'data-sr="review"')}${pill(M.adjusting.length, '調整中', M.lateAdj.length ? 'crit' : '', 'data-sr="adjusting"')}${pill(M.confirming.length, '等申請者確認', M.staleConf.length ? 'warn' : '', 'data-sr="confirming"')}${pill(M.closedRecent.length, '近 30 天結案', '', 'data-sr="closed"')}</div>
+      ${M.review.length ? act(M.review.some(i => i.sev === 'crit') ? 'crit' : 'warn', `${M.review.length} 件等你審核（最久 ${Math.max(...M.review.map(i => i.wait))} 個工作天）`)
+        : M.lateAdj.length ? act('crit', `${M.lateAdj.length} 件調整超過預計完成日`) : M.noEta.length ? act('warn', `${M.noEta.length} 件已核准但沒填預計完成日`)
+        : M.staleConf.length ? act('warn', `${M.staleConf.length} 件調整完成超過 ${R.confirmStaleDays} 天，申請者還沒結案`) : act('', '沒有待辦')}</div>`
+    : `<div class="ms-row"><div class="ms-name">系統調整需求</div><div class="note">讀不到看板：${esc(ST.srErr || '')}</div></div>`;
+  const row2 = B ? `<div class="ms-row"><div class="ms-name">雙週會</div><div class="ms-pills">
+      ${pill(B.agenda.length, '待會議討論', B.unassessed.length ? 'warn' : '', 'data-bw="meeting"')}${pill(B.improving.length, '改善中', B.lateImp.length ? 'crit' : '', 'data-bw="improving"')}${pill(B.accept.length, '待驗收', B.staleAcc.length ? 'warn' : '', 'data-bw="accept"')}${pill(B.closed.length, '已結案', '', 'data-bw="closed"')}</div>
+      ${B.lateImp.length ? act('crit', `${B.lateImp.length} 件改善超過預計完成日`) : B.unassessed.length ? act('warn', `會前還有 ${B.unassessed.length} 件沒初步評估${B.nextMeeting ? `（下次約 ${B.nextMeeting.slice(5)}）` : ''}`)
+        : B.staleAcc.length ? act('warn', `${B.staleAcc.length} 件改善完成超過 ${BC.acceptStaleDays} 天還沒驗收`) : B.agenda.length ? act('', `下次會議 ${B.agenda.length} 個議題，都已評估`) : act('', '沒有待辦')}</div>`
+    : `<div class="ms-row"><div class="ms-name">雙週會</div><div class="note">讀不到看板：${esc(ST.bwErr || '')}</div></div>`;
+  return `<section class="card mstrip"><h2>monday 需求 <small>單位內部事務，不列入總經理頁</small><span class="sp"></span><button class="linkb" data-act="view" data-view="monday">看完整頁</button></h2>${row1}${row2}</section>`;
+}
+/* monday 雙週會卡片（monday 需求頁）：四格流程＋清單；可複製會議議程 */
+function bwCard(){
+  const M = ST.bw, B = CONFIG.biweekly;
+  if (!M) return ST.bwErr ? `<section class="card" id="bwCard"><h2>雙週會</h2><div class="note">讀不到看板：${esc(ST.bwErr)}</div></section>` : '';
+  const tab = ST.bwTab || (M.agenda.length ? 'meeting' : M.improving.length ? 'improving' : M.accept.length ? 'accept' : 'closed');
+  const tile = (k, num, l, d, tone) => `<button class="kpi tone-${tone}" data-act="bwTab" data-k="${k}" aria-pressed="${tab === k}"><div class="n">${num}</div><div class="l">${l}</div><div class="d">${d}</div></button>`;
+  const ln = i => i.url && i.url !== '#' ? `<a href="${esc(i.url)}" target="_blank" rel="noopener">${esc(i.name)}</a>` : esc(i.name);
+  const th = a => '<thead><tr>' + a.map(x => `<th>${x}</th>`).join('') + '</tr></thead>';
+  const tb = (h, rows, empty) => rows.length ? `<div class="tw"><table>${th(h)}<tbody>${rows.join('')}</tbody></table></div>` : `<div class="empty">${empty}</div>`;
+  const who = i => esc(shortName(i.proposer || '—'));
+  let body;
+  if (tab === 'meeting') body = (M.unassessed.length ? `<div class="note">會議前請系統團隊在「系統團隊_初步評估」選好結果（可調整、可直接回覆、建議安排教學…），會議才能直接決議。</div>` : '')
+    + tb(['議題', '提出單位', '提出者', '類型', '提出日', '初步評估'], M.agenda.map(i => `<tr><td>${ln(i)}</td><td>${esc(i.unit)}</td><td>${who(i)}</td><td>${esc(i.type)}</td><td class="num">${esc(i.proposeDate || '—')}</td><td>${i.assessed ? `<span class="chip neutral">${esc(i.assess)}</span>` : '<span class="chip warn">尚未評估</span>'}</td></tr>`), '目前沒有待討論的議題。');
+  else if (tab === 'improving') body = tb(['議題', '提出單位', '類型', '預計完成日', '剩餘／逾期'], M.improving.map(i => `<tr><td>${ln(i)}</td><td>${esc(i.unit)}</td><td>${esc(i.type)}</td><td class="num">${i.eta ? esc(i.eta) : '<span class="chip warn">沒填</span>'}</td><td class="num${i.late ? ' od' : ''}">${i.eta === null ? '—' : i.late ? `逾期 ${i.late} 天` : i.etaIn === 0 ? '今天' : `剩 ${i.etaIn} 天`}</td></tr>`), '目前沒有改善中的議題。');
+  else if (tab === 'accept') body = tb(['議題', '提出者', '系統完成日', '等驗收'], M.accept.map(i => `<tr><td>${ln(i)}</td><td>${who(i)}</td><td class="num">${esc(i.sysDone || '—')}</td><td class="num${i.idle > B.acceptStaleDays ? ' od' : ''}">${i.idle === null ? '—' : i.idle + ' 天'}</td></tr>`), '目前沒有待驗收的議題。');
+  else body = tb(['議題', '提出單位', '結果', '結案日期'], M.closed.map(i => `<tr><td>${ln(i)}</td><td>${esc(i.unit)}</td><td>${esc(i.overall || '—')}</td><td class="num">${esc(i.closeDate || '—')}</td></tr>`), '還沒有結案的議題。');
+  const chips = rows => rows.map(([k, n]) => `<span class="chip neutral">${esc(k)} ${n}</span>`).join(' ');
+  const pre = M.draft.length + M.mgr.length;
+  return `<section class="card" id="bwCard"><h2>雙週會 <small>業務、PM 的 monday 問題與優化需求</small>${calc('biweekly')}<span class="sp"></span>${M.agenda.length ? '<button class="btn small" data-act="bwCopy">複製會議議程</button>' : ''}<a class="linkb" href="https://chingfeng-bunch.monday.com/boards/${B.boardId}" target="_blank" rel="noopener">開啟看板</a></h2>
+    <div class="note">${M.lastMeeting ? `最近一次會議 ${M.lastMeeting}，下次約 ${M.nextMeeting}（依 ${B.cycleDays} 天推算）` : '還沒有會議紀錄（會議紀錄記在各議題的子項目）'}${pre ? `｜還在提出單位：撰寫中 ${M.draft.length}、待其主管審核 ${M.mgr.length}` : ''}</div>
+    <div class="kpis four">
+      ${tile('meeting', M.agenda.length, '待會議討論', M.agenda.length ? (M.unassessed.length ? `${M.unassessed.length} 件還沒初步評估` : '都已初步評估') : '沒有議題', M.unassessed.length ? 'warn' : 'n')}
+      ${tile('improving', M.improving.length, '改善中', M.lateImp.length ? `逾期 ${M.lateImp.length} 件` : M.noEta.length ? `${M.noEta.length} 件沒填預計完成日` : '都在預計日內', M.lateImp.length ? 'crit' : M.noEta.length ? 'warn' : 'n')}
+      ${tile('accept', M.accept.length, '待驗收', M.staleAcc.length ? `超過 ${B.acceptStaleDays} 天 ${M.staleAcc.length} 件` : '沒有卡住', M.staleAcc.length ? 'warn' : 'n')}
+      ${tile('closed', M.closed.length, '已結案', M.closed.length ? `完成 ${M.done}｜不執行或暫緩 ${M.dropped}` : '—', 'ok')}
+    </div>${body}
+    ${M.total ? `<div class="row bw-dist"><span class="note">提出單位</span>${chips(M.byUnit)}<span class="note">問題類型</span>${chips(M.byType)}</div>` : ''}
+    ${M.openTodos.length ? `<details class="calc-d"><summary>會議待辦 ${M.openTodos.length} 項（子項目還沒完成）</summary><ul>${M.openTodos.map(m => `<li><b>${esc(m.item)}</b>｜${esc(m.date || '')}：${esc(m.todo.replace(/\s+/g, ' ').slice(0, 120))}</li>`).join('')}</ul></details>` : ''}
+  </section>`;
+}
+function renderMonday(main){                                        // 「monday 需求」頁：兩張看板，單位內部事務（不進總經理頁）
+  const M = ST.sr, B = ST.bw, L = [];
+  if (M && M.review.length) L.push(`${M.review.length} 件系統調整需求等你審核`);
+  if (M && M.lateAdj.length) L.push(`${M.lateAdj.length} 件系統調整逾期`);
+  if (B && B.unassessed.length) L.push(`雙週會 ${B.unassessed.length} 個議題還沒初步評估`);
+  if (B && B.lateImp.length) L.push(`雙週會 ${B.lateImp.length} 件改善逾期`);
+  if (M && M.staleConf.length) L.push(`${M.staleConf.length} 件等申請者確認太久`);
+  if (B && B.staleAcc.length) L.push(`${B.staleAcc.length} 件雙週會改善等驗收太久`);
+  main.innerHTML = `<section class="hero"><div class="k">monday 需求｜系統調整需求＋雙週會（單位內部事務，不列入總經理頁）</div>
+      <div class="t">${L.length ? esc(L.join('；')) : '兩張看板都沒有待辦。'}</div></section>
+    ${sysReqCard()}${bwCard()}`;
+}
 function render(){
   const main = $('#main'), A = ST.A;
   document.querySelectorAll('#views .tab').forEach(b => b.setAttribute('aria-selected', String(b.dataset.view === ST.view)));
@@ -1329,13 +1594,17 @@ function render(){
   if (ST.view === 'viz') { renderViz(main); return; }
   if (ST.view === 'gm') { renderGM(main); return; }
   if (ST.view === 'impact') { renderImpact(main); return; }
+  if (ST.view === 'monday') { renderMonday(main); return; }
   const k = A.kpis, top = A.decisions[0];
-  const headline = top ? (top.kind !== 'item' ? top.headline : `${top.item.name}（${shortName(top.item.owner)}）— ${top.headline}`) : '目前沒有需要你立即決策的項目。';
+  const srN = ST.sr ? ST.sr.review.length : 0, srUrgent = srN && ST.sr.review.some(i => i.sev === 'crit'), mondayFirst = srN > 0;
+  const headline = srUrgent && (!top || top.sev !== 'crit') ? `monday 系統調整需求 ${srN} 件等你審核（${ST.sr.review[0].name}：${ST.sr.review[0].why.join('、')}）`
+    : top ? (top.kind !== 'item' ? top.headline : `${top.item.name}（${shortName(top.item.owner)}）— ${top.headline}`) : srN ? `monday 系統調整需求 ${srN} 件等你審核。` : '目前沒有需要你立即決策的項目。';
   const hs = ST.hist || [], prevH = [...hs].reverse().find(x => x.d < A.today);             // 上一次（前一天或更早）的紀錄，用來顯示「較上次」變化
   const delta = (key, bad) => { if (!prevH || prevH[key] === undefined) return ''; const dv = k[key] - prevH[key]; if (!dv) return ''; return `<span class="dlt ${bad ? (dv > 0 ? 'up' : 'down') : 'flat'}" data-tip="較 ${prevH.d} 的 ${prevH[key]} 項${dv > 0 ? '增加' : '減少'} ${Math.abs(dv)} 項">${dv > 0 ? '▲' : '▼'}${Math.abs(dv)}</span>`; };
   const kp = (n, l, d, tab, key, tone, bad = true) => `<button class="kpi tone-${tone}" data-act="tab" data-tab="${tab}"><div class="kpi-top"><div class="n">${n}${delta(key, bad)}</div>${key ? spark(key) : ''}</div><div class="l">${l}</div><div class="d">${d}</div></button>`;
   const nudgeOwners = A.load.map(o => o.owner).filter(o => nudgeItems(A, o).length);
   const nexts = [k.review ? `<button class="btn small" data-act="tab" data-tab="review">先清 ${k.review} 項審核</button>` : '',
+    srN ? `<button class="btn small" data-act="srGo">審核 ${srN} 件系統需求</button>` : '',
     nudgeOwners.length ? `<button class="btn small" data-act="nudgeAll">催辦 ${nudgeOwners.length} 位同事（產生草稿）</button>` : '',
     `<button class="btn small ghost" data-act="copyBrief">複製今日晨報</button>`].filter(Boolean).join('');
   const decShown = ST.showAllDec ? A.decisions : A.decisions.slice(0, CONFIG.rules.maxDecisions);
@@ -1349,6 +1618,7 @@ function render(){
     </div>
     <div class="kpi2"><button class="pill" data-act="tab" data-tab="silent">靜默風險 <b>${k.silent}</b>${k.silentHigh ? `<span>高風險 ${k.silentHigh}</span>` : ''}</button>${calc('silent')}<button class="pill" data-act="tab" data-tab="all" data-tip="暫緩已逾期，或該啟案卻還沒啟案">待你拍板 <b>${k.decide}</b></button><button type="button" class="linkb" data-calc="kpi">這些數字怎麼算？</button></div>
   </section>
+  ${mondayFirst ? mondayStrip() : ''}
   ${aiAlertPanel()}${aiPanel('daily', 3)}
   <section class="grid2">
     <div class="card"><h2>需要你決策 <small>${A.decisions.length} 條</small>${calc('decide')}</h2>
@@ -1361,6 +1631,7 @@ function render(){
     </div>
   </section>
   ${forecastCard(A)}
+  ${mondayFirst ? '' : mondayStrip()}
   ${healthStrip(A)}
   <section class="card">
     <div class="tabs" role="tablist">
@@ -1475,6 +1746,18 @@ function calcDocs(){
       '<b>催辦回應率</b>＝催辦後有新動靜或已結案的項目 ÷（有回應＋7 天仍無回應），追蹤中的不計。按「複製草稿」才算一次催辦。',
       '<b>預警後準時完成</b>＝曾被列入「可能逾期」的項目中，在到期日前結案的比例。',
       '以上紀錄只存在這台瀏覽器，可在成效頁匯出備份。'] },
+    { k:'sysreq', g:'monday 需求', t:'系統調整需求', b:[
+      `資料來源：「CF-monday系統調整需求」看板（唯讀）。依項目所在<b>群組</b>分類：需求審核＝待你審核、調整中、提交者確認＝等申請者確認；「作廢」不計。`,
+      `<b>已等</b>＝「申請日期」（重新送審時會更新）之後到今天經過的<b>工作天</b>（排除週六日，當天送審＝0）。超過 ${CONFIG.sysReq.reviewSlaDays} 個工作天，或申請者的「需求日期」在 ${CONFIG.sysReq.needSoonDays} 天內／已過，標紅並排在前面。`,
+      '<b>調整中逾期</b>＝今天已超過你填的「✏️預計完成日」，執行狀態還沒改成「調整完成」。<b>沒填預計完成日</b>＝已核准但該欄是空的。',
+      `<b>等申請者確認超過 ${CONFIG.sysReq.confirmStaleDays} 天</b>＝「異動完成日期」到今天超過 ${CONFIG.sysReq.confirmStaleDays} 天，申請者還沒按「完成結案」。`,
+      `<b>近 30 天結案</b>＝「結案日」在近 30 天內。<b>審核中位數</b>＝近 ${CONFIG.sysReq.statsDays} 天審核完的需求，申請日期到「審核日期」的工作天中位數。<b>準時</b>＝近 ${CONFIG.sysReq.statsDays} 天調整完成的需求中，「異動完成日期」≤「✏️預計完成日」的比例。`] },
+    { k:'biweekly', g:'monday 需求', t:'雙週會', b:[
+      '資料來源：「雙週會問題與需求管理」看板（唯讀）。依項目所在<b>群組</b>分類：03 待雙週會討論、04 改善執行＝改善中、05 驗收＝待驗收、06＝已結案（含暫緩、會議決議不須執行）；01 撰寫中、02 待提出單位主管審核還在提出單位手上，只顯示件數。',
+      `<b>尚未初步評估</b>＝「系統團隊_初步評估」不是 ${CONFIG.biweekly.assessedLabels.join('、')} 其中之一（例如還是「待確認」「待研究」）。`,
+      '<b>改善逾期</b>＝今天已超過「預計完成日」；<b>沒填預計完成日</b>＝已在改善中但該欄空白。',
+      `<b>等驗收</b>＝「系統完成日」到今天的天數；超過 ${CONFIG.biweekly.acceptStaleDays} 天提醒。`,
+      `<b>下次會議</b>＝各議題子項目（會議紀錄）中最近的日期＋${CONFIG.biweekly.cycleDays} 天，是推算值。<b>會議待辦</b>＝子項目有填「待辦事項」、處理狀態還不是「已完成」。`] },
     { k:'flowWeekly', g:'其他', t:'每週新增 vs 完成', b:[`新增＝依建立日；完成＝依完成日期。依已載入的資料計算（進行中項目＋最近結案的 ${CONFIG.weekly.doneFetchLimit} 筆）。`] },
     { k:'reviewEst', g:'其他', t:'等你審核的時間（估計）', b:[`目前在「${L.review}」的項目，從完成日期（沒填就用預計結束日或最後活動日）算到今天。看板沒有「送審時間」，所以是估計值；真實的審核等待請看總經理頁。`] },
   ];
@@ -2563,6 +2846,10 @@ async function load(){
     if (!S.demo) { try { trackAfterLoad(ST.A); } catch {} }      // 成效紀錄（失敗不影響主流程）
     ST.flow = null; loadFlow();                                  // 背景讀取 monday 活動紀錄（階段停留、真實審核等待）；失敗只影響總經理頁的對應區塊
     ST.ai = S.demo ? demoAI() : await fetchAIOutputs().catch(() => ({}));   // 排程任務的 AI 產出；讀不到不影響主流程
+    ST.srErr = null;                                             // monday 系統調整需求（另一張看板）；讀不到只在卡片顯示原因
+    try { ST.sr = sysReqModel(S.demo ? demoSysReq(today) : await fetchSysReq(), today); } catch (e) { ST.sr = null; ST.srErr = e.message; }
+    ST.bwErr = null;                                             // monday 雙週會（另一張看板）
+    try { ST.bw = bwModel(S.demo ? demoBw(today) : await fetchBiweekly(), today); } catch (e) { ST.bw = null; ST.bwErr = e.message; }
     ST.loadedAt = new Date().toLocaleString('zh-TW', { hour12:false, timeZone:CONFIG.timezone });
     const crit = ST.A.decisions.filter(d => d.sev === 'crit').length;
     document.title = (crit ? `(${crit}) ` : '') + CONFIG.title;
@@ -2574,9 +2861,9 @@ async function load(){
 function maybeNotify(A){
   if (!S.notify || !('Notification' in window) || Notification.permission !== 'granted') return;
   const key = 'cfdash.notified', t = todayStr(); if (lsGet(key) === t) return;
-  const crit = A.decisions.filter(d => d.sev === 'crit').length, due = A.upcoming.filter(i => i.dueIn === 0).length;
-  if (!crit && !due) return;
-  lsSet(key, t); new Notification(CONFIG.title, { body:`${crit ? crit + ' 條嚴重待決策' : ''}${crit && due ? '、' : ''}${due ? due + ' 項今天到期' : ''}。點開儀表板查看。` });
+  const crit = A.decisions.filter(d => d.sev === 'crit').length, due = A.upcoming.filter(i => i.dueIn === 0).length, sr = ST.sr ? ST.sr.review.length : 0;
+  if (!crit && !due && !sr) return;
+  lsSet(key, t); new Notification(CONFIG.title, { body:[crit ? crit + ' 條嚴重待決策' : '', due ? due + ' 項今天到期' : '', sr ? sr + ' 件系統調整需求待審' : ''].filter(Boolean).join('、') + '。點開儀表板查看。' });
 }
 function schedule(){ clearInterval(ST.timer); if (S.auto) ST.timer = setInterval(load, 30 * 60 * 1000); }
 
@@ -2713,6 +3000,11 @@ document.addEventListener('click', e => {
   if (a === 'tblAll') { ST.tblAll = !ST.tblAll; render(); }
   else if (a === 'tab') { ST.tab = b.dataset.tab; ST.filter = ''; ST.tblAll = false; render(); if (b.classList.contains('kpi')) $('.tabs').scrollIntoView({ behavior:'smooth', block:'start' }); }
   else if (a === 'toggleDec') { ST.showAllDec = !ST.showAllDec; render(); }
+  else if (a === 'srTab') { ST.srTab = b.dataset.k; render(); }
+  else if (a === 'srGo') { ST.srTab = 'review'; setView('monday'); }
+  else if (a === 'mGo') { if (b.dataset.sr) ST.srTab = b.dataset.sr; if (b.dataset.bw) ST.bwTab = b.dataset.bw; setView('monday'); const c = $(b.dataset.bw ? '#bwCard' : '#srCard'); if (c && b.dataset.bw) window.scrollTo(0, c.getBoundingClientRect().top + scrollY - ($('#views') ? $('#views').offsetHeight + 12 : 12)); }
+  else if (a === 'bwTab') { ST.bwTab = b.dataset.k; render(); }
+  else if (a === 'bwCopy') copyText(bwAgendaText(ST.bw));
   else if (a === 'nudgeAll') { const ow = ST.A.load.map(o => o.owner).filter(o => nudgeItems(ST.A, o).length); ST.nudgeOwner = ow[0]; openAI('nudge'); }
   else if (a === 'copyBrief') copyText(localBrief(ST.A).replace(/\*\*/g, ''));
   else if (a === 'toggleFc') { ST.showAllFc = !ST.showAllFc; render(); }
@@ -2775,12 +3067,12 @@ document.addEventListener('keydown', e => {
   if (ST.view !== 'weekly' || !ST.wk.focus || /^(TEXTAREA|INPUT|SELECT)$/.test(e.target.tagName)) return;
   if (e.key === 'ArrowRight') wkStep(1); else if (e.key === 'ArrowLeft') wkStep(-1);
 });
-/* 快捷鍵：1–4 切換頁面、/ 搜尋、R 重新整理、A 開 AI 助理、Esc 關閉 AI 面板（在輸入框、對話框裡不啟用） */
+/* 快捷鍵：1–6 切換頁面、/ 搜尋、R 重新整理、A 開 AI 助理、Esc 關閉 AI 面板（在輸入框、對話框裡不啟用） */
 document.addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.key === 'Escape') { $('#drawer').classList.remove('open'); return; }
   if (/^(TEXTAREA|INPUT|SELECT)$/.test(e.target.tagName) || $('#dlg').open || $('#govDlg').open || !ST.A) return;
-  const v = { '1':'dash', '2':'viz', '3':'weekly', '4':'gm', '5':'impact' }[e.key];
+  const v = { '1':'dash', '2':'viz', '3':'weekly', '4':'monday', '5':'gm', '6':'impact' }[e.key];
   if (v) { setView(v); e.preventDefault(); }
   else if (e.key === '/') { const q = $('#q'); if (q) { q.focus(); e.preventDefault(); } }
   else if (e.key === 'r' || e.key === 'R') { $('#btnRefresh').click(); }

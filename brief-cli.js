@@ -40,7 +40,7 @@ function loadEngine() {
   const cut = script.indexOf('7. 畫面'), head = script.slice(0, script.lastIndexOf('/*', cut));
   const ctx = { location: { hash: '' }, console, Intl, Date, JSON, Math, Object, Array, String, Number, RegExp, Set, Map, Promise, fetch, URL, setTimeout, clearTimeout };
   vm.createContext(ctx);
-  vm.runInContext(head + `\nCONFIG.activeStatuses = Object.values(CONFIG.statusLabels);\nthis.E = { CONFIG, S, normalize, analyze, reasonCount, weeklyModel, gmModel, ownerHealth, flowModel, fetchActive, fetchDone, todayStr, shortName, dueText, dueEnd, mmdd, itemRisk, diffDays, addDays };`, ctx);
+  vm.runInContext(head + `\nCONFIG.activeStatuses = Object.values(CONFIG.statusLabels);\nthis.E = { CONFIG, S, normalize, analyze, fetchSysReq, sysReqModel, fetchBiweekly, bwModel, reasonCount, weeklyModel, gmModel, ownerHealth, flowModel, fetchActive, fetchDone, todayStr, shortName, dueText, dueEnd, mmdd, itemRisk, diffDays, addDays };`, ctx);
   return ctx.E;
 }
 
@@ -121,7 +121,35 @@ async function analyze() {
   const base = { today, weekday: '週' + wd, kpis: A.kpis };
 
   if (scope === 'daily') {
-    return out({ ...base,
+    let systemRequests;                                        // monday 系統調整需求看板（另一張看板；讀不到不影響晨報其他內容）
+    if (!opt('file')) {
+      try {
+        const M = E.sysReqModel(await E.fetchSysReq(), today), SR = E.CONFIG.sysReq, nm = i => ({ name: i.name, applicant: E.shortName(i.applicant || ''), type: i.type || null, url: i.url });
+        systemRequests = {
+          pendingReview: M.review.map(i => ({ ...nm(i), submitted: i.applyDate, waitingWorkdays: i.wait, needDate: i.needDate, etaFilled: !!i.eta, urgent: i.sev === 'crit', reasons: i.why })),
+          adjustingOverdue: M.lateAdj.map(i => ({ ...nm(i), eta: i.eta, overdueDays: i.late })),
+          approvedWithoutEta: M.noEta.map(nm),
+          waitingApplicantOver: { days: SR.confirmStaleDays, items: M.staleConf.map(i => ({ ...nm(i), adjustDone: i.adjustDone, waitingDays: i.idle })) },
+          counts: { pendingReview: M.review.length, adjusting: M.adjusting.length, waitingApplicant: M.confirming.length, closedLast30Days: M.closedRecent.length },
+          stats: { reviewMedianWorkdays: M.stats.reviewMed, onTimePercent: M.stats.onTimePct, sampleDays: SR.statsDays },
+          howToApprove: '先填「✏️預計完成日」，再把「✏️審核狀態」改成「需求審核完成」；不做就選「退回提交者」並寫退回原因。' };
+      } catch (e) { systemRequests = { error: '讀取系統調整需求看板失敗：' + e.message }; }
+    }
+    let biweekly;                                              // monday 雙週會看板（另一張看板；讀不到不影響晨報其他內容）
+    if (!opt('file')) {
+      try {
+        const M = E.bwModel(await E.fetchBiweekly(), today), BC = E.CONFIG.biweekly, nm = i => ({ name: i.name, unit: i.unit, proposer: E.shortName(i.proposer || ''), type: i.type, url: i.url });
+        biweekly = {
+          agenda: M.agenda.map(i => ({ ...nm(i), proposed: i.proposeDate, assessment: i.assessed ? i.assess : null })),
+          notAssessedYet: M.unassessed.map(i => i.name),
+          improvingOverdue: M.lateImp.map(i => ({ ...nm(i), eta: i.eta, overdueDays: i.late })),
+          improvingWithoutEta: M.noEta.map(i => i.name),
+          waitingAcceptanceOver: { days: BC.acceptStaleDays, items: M.staleAcc.map(i => ({ ...nm(i), systemDone: i.sysDone, waitingDays: i.idle })) },
+          counts: { withProposerUnit: M.draft.length + M.mgr.length, agenda: M.agenda.length, improving: M.improving.length, acceptance: M.accept.length, closed: M.closed.length },
+          lastMeeting: M.lastMeeting, nextMeetingEstimate: M.nextMeeting, openMeetingTodos: M.openTodos.length };
+      } catch (e) { biweekly = { error: '讀取雙週會看板失敗：' + e.message }; }
+    }
+    return out({ ...base, systemRequests, biweekly,
       decisions: A.decisions.slice(0, 8).map(d => d.kind === 'review'
         ? { type: 'review_backlog', severity: d.sev, headline: d.headline, byOwner: Object.fromEntries(Object.entries(d.dist).map(([o, n]) => [E.shortName(o), n])) }
         : d.kind === 'subconfirm'

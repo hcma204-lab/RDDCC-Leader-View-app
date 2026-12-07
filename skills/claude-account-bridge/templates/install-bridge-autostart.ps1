@@ -4,7 +4,11 @@ $ErrorActionPreference = 'Stop'
 $dir  = Split-Path -Parent $MyInvocation.MyCommand.Path
 $node = (Get-Command node -ErrorAction Stop).Source
 $arg  = "-NoProfile -WindowStyle Hidden -Command `"Set-Location -LiteralPath '$dir'; & '$node' claude-bridge.js`""
-$action  = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument $arg -WorkingDirectory $dir
+# Windows 11 sends console apps to Windows Terminal, which ignores -WindowStyle Hidden and shows a window
+# (closing it kills the bridge). conhost --headless runs the console with no window at all.
+$conhost = Join-Path $env:SystemRoot 'System32\conhost.exe'
+if (Test-Path $conhost) { $action = New-ScheduledTaskAction -Execute $conhost -Argument "--headless powershell.exe $arg" -WorkingDirectory $dir }
+else { $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument $arg -WorkingDirectory $dir }
 $logon   = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
 # watchdog: re-check every 1 min; if the bridge stopped (sleep, crash, window closed) the task starts it again. IgnoreNew prevents duplicates.
 $watch   = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 1)

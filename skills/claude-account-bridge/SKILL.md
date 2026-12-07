@@ -97,6 +97,7 @@ description: 讓網頁／儀表板的 AI 功能直接使用「使用者自己已
   - **本機版全自動**：網頁啟動時 `fetch('/status')` 偵測自己是不是橋接提供的頁面（`ST.localBridge`）；是的話，已登入 Claude 就**靜默自動綁定**（同源 `POST /pair/token`，不用彈出視窗、不用按任何鈕）；未登入時按「綁定」→ `POST /pair/login` 並輪詢 `/status`，登入完成自動綁定。
   - **公開網址上的其他人**：連不到橋接時**不要顯示紅色錯誤**（他們多半沒安裝）；改顯示中性的安裝引導（下載 ZIP → 雙擊 install 檔 → 開本機版網址），並註明「不用 AI 也能使用所有分析」。需求要寫清楚：Node.js 18+、Claude 桌面 App 或 Claude Code、公司 Claude 帳號；下載的 `.bat` 可能被 Windows SmartScreen 警告。
 - **橋接會自己停掉**：從 Claude／IDE 的工具程序啟動的背景程式，會在工作階段結束時被一起關閉。要長駐請用 **Windows 工作排程器**（`install-bridge-autostart.ps1`：登入時啟動＋**每 1 分鐘檢查一次**（`MultipleInstances IgnoreNew` 防重複）、隱藏視窗、不需系統管理員），不要靠 Startup 捷徑或手動開視窗。
+- **Windows 11 的 `-WindowStyle Hidden` 會失效**：Windows 11 預設把主控台程式交給 Windows Terminal 開，Terminal 不理會 Hidden，排程啟動的橋接會跳出一個視窗（還顯示連線碼），使用者關掉它橋接就停了。排程動作要改用 `conhost.exe --headless powershell.exe …`，完全沒有視窗（範本已內建；找不到 conhost 才退回 powershell）。檢查方式：橋接 node 的上層應是 `powershell ← conhost ← svchost`，且沒有多出 Terminal 視窗。
 - **橋接偶爾被 Ctrl+C 連帶關掉（結束代碼 `0xC000013A`）**：`claude` 子程式和橋接共用同一個隱藏主控台時，子程式結束送出的中斷訊號會把橋接一起關掉，症狀是「偶爾連不到、幾分鐘後又好了」。解法（範本已內建）：
   - spawn `claude` 一律加 `detached: true`＋`windowsHide: true`，子程式用自己的隱藏主控台；`claude auth status` 也改成非同步 spawn，不用 `spawnSync`（`spawnSync` 不支援 `detached`）。
   - 橋接 `process.on('SIGINT'/'SIGBREAK')` 忽略單次訊號；手動執行時 3 秒內連按兩次 Ctrl+C 才關閉。

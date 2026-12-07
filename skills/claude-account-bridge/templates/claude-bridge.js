@@ -255,5 +255,5 @@ server.listen(PORT, HOST, () => {
   console.log(' 登入狀態：' + (li === true ? '✔ 已登入' : li === false ? '✖ 尚未登入 → 請先雙擊 login-claude.bat 登入公司帳號（只需一次）' : '無法判斷'));
   console.log('\n 最簡單：儀表板「設定」→ AI 端點 →「綁定我的 Claude 帳號」，會自動完成，不用貼連線碼。');
   console.log(' 手動：AI 類型選「Claude Code」，貼上上面的連線碼。');
-  console.log(' 使用期間請保持這個視窗開著；關閉視窗即停止。\n');
+  console.log(' 手動啟動時請保持這個視窗開著（關閉即停止）。已安裝自動啟動（install-bridge-autostart.bat）的話，橋接會在背景執行，不需要這個視窗。\n');
 });
