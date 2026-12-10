@@ -197,6 +197,15 @@ const server = http.createServer(async (req, res) => {
       return res.end(html);
     } catch { res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }); return res.end('找不到 index.html（請把 index.html 放在 claude-bridge.js 同一個資料夾）。'); }
   }
+  if (req.method === 'GET' && url.startsWith('/office/')) {   // 數位辦公室（3D）：只提供 office 資料夾裡的固定幾個檔案
+    const OFFICE = { '/office/': 'index.html', '/office/index.html': 'index.html', '/office/micai-data.js': 'micai-data.js', '/office/team-data.js': 'team-data.js' }[url];
+    if (!OFFICE) { res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }); return res.end('not found'); }
+    try {
+      const body = fs.readFileSync(path.join(__dirname, 'office', OFFICE));
+      res.writeHead(200, { 'content-type': OFFICE.endsWith('.html') ? 'text/html; charset=utf-8' : 'text/javascript; charset=utf-8', 'cache-control': 'no-cache', 'x-frame-options': 'SAMEORIGIN', 'referrer-policy': 'no-referrer' });
+      return res.end(body);
+    } catch { res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }); return res.end('找不到 office/' + OFFICE + '（請把 office 資料夾放在 claude-bridge.js 同一個資料夾）。'); }
+  }
   if (req.method === 'GET' && url === '/favicon.ico') { res.writeHead(204); return res.end(); }
   if (req.method === 'GET' && url === '/status')                      // 不需連線碼、不含機密：讓網頁偵測橋接是否啟動、Claude 是否已登入
     return send(200, { bridge: true, version: 2, claude: !!CLAUDE, loggedIn: await loginStateCached(), loginRunning: !!loginProc });

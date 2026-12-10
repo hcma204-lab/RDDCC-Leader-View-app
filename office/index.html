@@ -1,0 +1,1462 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>研發文管課 數位辦公室（3D 原型）</title>
+<meta name="claude:search" content="3D 數位辦公室原型：可旋轉縮放的辦公室空間，七位 Q 版同仁坐在自己的座位上，依任務狀態打字、舉手提問、走去任務白板接任務、走進主管室送審、到歸檔櫃結案並慶祝。AI 員工 Micai 會飛過去協助卡住的同仁。右側有任務流程計數、待接任務指派與今日動態，可切換主管與成員視角並播放一天的示範。">
+<style>
+:root{
+  --navy:#14213D; --teal:#0B6E99; --bg:#F3F5F9; --card:#FCFDFE; --line:#D5DEEA; --sub:#5A6779; --ink:#3D4A5C;
+  --idle:#8A94A6; --assigned:#2F6FDE; --working:#0B8A7A; --question:#D98A00;
+  --review:#7A4FD1; --rework:#D2552B; --done:#2E9E4F; --paused:#A0A7B4;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;min-width:1200px;background:var(--bg);color:var(--navy);font-family:'Noto Sans TC','Microsoft JhengHei',sans-serif;font-size:14px;overflow:hidden}
+button{font-family:inherit;cursor:pointer}
+header{height:56px;display:flex;align-items:center;gap:14px;padding:0 20px;background:var(--navy);color:#F3F5F9}
+header h1{font-size:19px;margin:0}
+header .tag0{font-size:12px;background:#34466B;padding:3px 8px;border-radius:6px;color:#D6DEEA}
+header .sp{flex:1}
+body.embed{min-width:960px}
+body.embed header h1{display:none}
+header .clock{font-size:15px;color:#7FD3E0;font-variant-numeric:tabular-nums;min-width:130px;text-align:right}
+.seg{display:flex;background:#24365A;border-radius:8px;padding:3px}
+.seg button{border:0;background:transparent;color:#D6DEEA;padding:6px 12px;border-radius:6px;font-size:13px}
+.seg button.on{background:#F3F5F9;color:var(--navy);font-weight:700}
+.hbtn{border:1px solid #7FD3E0;background:transparent;color:#7FD3E0;padding:6px 14px;border-radius:8px;font-size:13px}
+.hbtn.on{background:#7FD3E0;color:var(--navy)}
+.app{display:grid;grid-template-columns:1fr 340px;height:calc(100vh - 56px)}
+#stage{position:relative;overflow:hidden;background:#E6ECF3}
+#stage canvas{display:block;width:100%;height:100%}
+#tags{position:absolute;inset:0;pointer-events:none}
+.tg{position:absolute;left:0;top:0;display:flex;align-items:center;gap:5px;background:#FFFFFFF2;border:1px solid var(--line);border-radius:14px;padding:2px 9px 2px 2px;pointer-events:auto;cursor:pointer;white-space:nowrap;will-change:transform}
+.tg .b{min-width:22px;height:22px;padding:0 5px;border-radius:11px;color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:12px}
+.tg .nm{font-size:12px;font-weight:700;color:var(--navy)}
+.tg.solo{padding-left:9px}
+.tg .nm i{display:inline-block;width:8px;height:8px;border-radius:4px;margin-right:5px;vertical-align:1px}
+.tg .od{font-size:11px;color:#fff;background:var(--rework);padding:0 6px;border-radius:8px}
+.tg.pickable{border-color:var(--assigned)}
+.tg.pickable .nm{color:var(--assigned)}
+.tg.busy .b{outline:2px dashed #fff;outline-offset:1px}
+.pulse .b{animation:pop 1.6s ease-in-out infinite}
+@keyframes pop{50%{transform:scale(1.15)}}
+.dots span{display:inline-block;width:5px;height:5px;margin:0 1.5px;border-radius:50%;background:#fff;animation:dot 1s infinite}
+.dots span:nth-child(2){animation-delay:.2s}.dots span:nth-child(3){animation-delay:.4s}
+@keyframes dot{50%{opacity:.2}}
+.mgr-only{display:none}
+body.mgr .mgr-only{display:inline-block}
+.views{position:absolute;left:14px;top:14px;display:flex;gap:6px}
+.views button{border:1px solid var(--line);background:var(--card);color:var(--navy);padding:6px 12px;border-radius:8px;font-size:13px}
+.views button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+.views button.fit{margin-left:8px;border-color:var(--navy);color:var(--navy);font-weight:700}
+.hint{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:var(--assigned);color:#fff;padding:8px 16px;border-radius:8px;font-size:14px;display:none}
+.hint.show{display:block}
+.hint button{margin-left:10px;border:1px solid #fff;background:transparent;color:#fff;border-radius:6px;padding:2px 8px}
+.mc{position:absolute;left:14px;bottom:14px;width:470px;display:flex;gap:12px;align-items:flex-start;background:var(--card);border:1px solid #9FCFDC;border-radius:12px;padding:10px 14px}
+.mc img{width:58px;height:58px;object-fit:contain;flex:none}
+.mc .who{font-size:12px;color:var(--teal);font-weight:700}
+.mc .txt{font-size:14px;line-height:1.55}
+.mc .act{display:flex;gap:6px;margin-top:6px}
+.mc .act button{font-size:12px;padding:3px 10px;border-radius:6px;border:1px solid var(--teal);background:var(--card);color:var(--teal)}
+.agenda{position:absolute;right:14px;top:62px;width:min(380px,36%);max-height:calc(100% - 170px);overflow:auto;box-sizing:border-box;background:#14213DF5;color:#fff;border-radius:12px;padding:14px 16px}
+.agenda[hidden]{display:none}
+.agenda .src{font-size:12px;color:#7FD3E0}
+.agenda h3{margin:2px 0 8px;font-size:18px}
+.agenda:not(.host) ol{list-style:none;margin:0;padding:0}
+.agenda:not(.host) li{display:grid;grid-template-columns:22px 1fr auto;gap:8px;align-items:baseline;padding:6px 8px;border-radius:8px;font-size:15px;line-height:1.45}
+.agenda:not(.host) li .n{color:#7F90AD;font-weight:700}
+.agenda:not(.host) li .w{font-size:13px;color:#9FB0C8;white-space:nowrap}
+.agenda:not(.host) li.done{color:#9FB0C8}.agenda:not(.host) li.done .n{color:#4CC07A}
+.agenda:not(.host) li.on{background:#2A3D63;font-weight:700}.agenda:not(.host) li.on .n{color:#7FD3E0}
+.agenda .note{margin-top:10px;padding-top:10px;border-top:1px solid #2E4068;font-size:14px;line-height:1.65;color:#DCE6F2}
+/* 主持模式 */
+.demo{position:relative}
+.demo .menu{position:absolute;right:0;top:36px;z-index:40;display:flex;flex-direction:column;gap:6px;padding:8px;border-radius:10px;background:var(--navy);white-space:nowrap}
+.demo .menu[hidden]{display:none}
+.hbtn:disabled{opacity:.4;cursor:default}
+.hbtn .bdg{margin-left:6px;font-size:11px;padding:0 6px;border-radius:8px;background:#7FD3E0;color:var(--navy);font-weight:700}
+.hbtn .bdg.late{background:#E0613A;color:#fff}
+.hbtn .bdg[hidden]{display:none}
+.remind{position:absolute;right:14px;top:14px;z-index:6;display:flex;align-items:center;gap:10px;background:#FFF7E0;border:1px solid #E8C46A;color:#5A4300;border-radius:10px;padding:8px 10px 8px 14px;font-size:14px}
+.remind[hidden]{display:none}
+.hb{border:1px solid #9FB0C8;background:transparent;color:inherit;padding:5px 12px;border-radius:7px;font-size:13px;cursor:pointer;font-family:inherit}
+.hb.pri{background:#7FD3E0;border-color:#7FD3E0;color:#14213D;font-weight:700}
+.hb.end{border-color:#E0613A;color:#FFB59E}
+.hb:disabled{opacity:.35;cursor:default}
+.remind .hb.pri{background:#14213D;border-color:#14213D;color:#fff}
+.agenda.host{width:min(470px,44%);max-height:calc(100% - 76px);top:62px;padding:0;display:flex;flex-direction:column;overflow:hidden}
+.agenda.host>*{flex:none}
+.agenda.host .h-top{padding:12px 14px 10px;border-bottom:1px solid #2E4068}
+.agenda.host .h-row{display:flex;align-items:center;gap:10px;margin:4px 0 8px}
+.agenda.host .h-row b{font-size:16px}
+.agenda.host .timer{flex:1;font-size:13px;color:#9FB0C8;font-variant-numeric:tabular-nums}
+.agenda.host .timer.near{color:#F2C14E}.agenda.host .timer.over{color:#FF8A65;font-weight:700}
+.agenda.host .h-ctl{display:flex;gap:6px}
+.agenda.host .h-ctl .hb{flex:1}
+.agenda.host .h-list{list-style:none;margin:0;padding:6px 8px;max-height:30%;overflow:auto;border-bottom:1px solid #2E4068;flex:0 1 auto}
+.agenda.host .h-list li{display:grid;grid-template-columns:20px auto 1fr auto;gap:8px;align-items:center;padding:5px 6px;border-radius:7px;font-size:13.5px;cursor:pointer}
+.agenda.host .h-list li:hover{background:#1E2E50}
+.agenda.host .h-list li.on{background:#2A3D63;font-weight:700}
+.agenda.host .h-list .n{color:#7F90AD;font-weight:700;text-align:center}
+.agenda.host .h-list .tt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.agenda.host .h-list .w{font-size:12px;color:#9FB0C8;white-space:nowrap}
+.agenda .tp{font-size:11px;padding:1px 6px;border-radius:5px;color:#fff;white-space:nowrap;font-weight:400}
+.agenda.host .h-cur{padding:12px 14px;overflow:auto;flex:1 1 auto;min-height:120px}
+.agenda.host .h-att{padding:8px 14px;border-top:1px solid #2E4068;font-size:12.5px;color:#C9D6E8}
+.agenda.host .h-att summary{cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.agenda.host .h-att label{display:inline-flex;align-items:center;gap:3px;margin:6px 10px 0 0}
+.c-h{display:flex;align-items:center;gap:8px}
+.c-h h4{margin:0;font-size:17px;line-height:1.35}
+.c-who{font-size:13px;color:#9FB0C8;margin:4px 0 8px}
+.c-who a,.c-prog a{color:#7FD3E0}
+.c-meta{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.c-meta span{font-size:12.5px;background:#1E2E50;border-radius:6px;padding:3px 8px}
+.c-meta i,.c-reply i{font-style:normal;color:#9FB0C8;margin-right:6px}
+.c-reply{font-size:13.5px;line-height:1.6;background:#1E2E50;border-radius:8px;padding:8px 10px;margin-bottom:8px;white-space:pre-wrap}
+.c-reply i{display:block}
+.c-lbl{font-size:12px;color:#7FD3E0;font-weight:700;margin:12px 0 6px}
+.c-concl{display:flex;flex-wrap:wrap;gap:6px}
+.ch{border:1px solid #4A5D82;background:transparent;color:#DCE6F2;border-radius:14px;padding:4px 11px;font-size:13px;cursor:pointer;font-family:inherit}
+.ch.on{background:#7FD3E0;border-color:#7FD3E0;color:#14213D;font-weight:700}
+.h-in{width:100%;box-sizing:border-box;background:#0F1A33;border:1px solid #3A4D72;color:#fff;border-radius:7px;padding:6px 9px;font-size:13.5px;font-family:inherit;resize:vertical}
+.h-in::placeholder{color:#7F90AD}
+.c-add{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+.c-add>div{display:grid;grid-template-columns:1fr 140px auto;gap:6px}
+.c-acts{list-style:none;margin:0;padding:0}
+.c-acts li{display:grid;grid-template-columns:auto 1fr auto;gap:2px 8px;align-items:center;padding:6px 8px;border-radius:7px;background:#1E2E50;margin-bottom:5px;font-size:13.5px}
+.c-acts li .a-t{grid-column:2}
+.c-acts li .a-m{grid-column:2;font-size:12px;color:#9FB0C8}
+.c-acts li.done .a-t{text-decoration:line-through;color:#9FB0C8}
+.c-acts li .x,.r-tb .x{grid-column:3;grid-row:1/3;border:0;background:none;color:#9FB0C8;font-size:18px;cursor:pointer}
+.agenda .bad,.mbox .bad{color:#FF8A65;font-weight:700}
+.agenda .warn{color:#F2C14E}
+.c-empty{font-size:13.5px;color:#9FB0C8;padding:8px 0;line-height:1.6}
+.c-sum,.c-sum2{font-size:13.5px;line-height:1.7;margin-bottom:6px}
+.c-wk{list-style:none;margin:0;padding:0}
+.c-wk li{padding:8px;border-radius:8px;background:#1E2E50;margin-bottom:6px}
+.c-wk li.rep{opacity:.6}
+.c-wk label{display:flex;gap:6px;align-items:flex-start;font-size:14px;cursor:pointer}
+.c-wk-m{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:12px;color:#9FB0C8;margin:3px 0 4px 22px}
+.c-kp{font-size:12.5px;color:#C9D6E8;margin:0 0 6px 22px;white-space:pre-wrap;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.c-wk .h-in{margin-left:22px;width:calc(100% - 22px)}
+.c-held{font-size:13px;color:#C9D6E8;margin-top:8px;line-height:1.6}
+.c-prog{list-style:none;margin:0;padding:0}
+.c-prog li{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline;padding:6px 0;border-bottom:1px solid #24365A;font-size:13.5px}
+.c-prog li span{font-size:12px;color:#9FB0C8}
+.c-tip{font-size:12px;color:#9FB0C8;margin-top:8px;line-height:1.6}
+.mwrap{position:fixed;inset:0;z-index:100;background:rgba(10,18,36,.55);display:flex;align-items:center;justify-content:center}
+.mwrap[hidden]{display:none}
+.mbox{width:min(900px,92vw);max-height:86vh;overflow:auto;background:#14213D;color:#fff;border-radius:14px;padding:16px 18px;box-sizing:border-box}
+.m-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.m-h b{font-size:17px}.m-h .sp,.r-bar .sp,.r-meet .sp{flex:1}
+.m-ai{font-size:13px;color:#9FB0C8;margin-bottom:8px}
+.m-txt{white-space:pre-wrap;font-family:inherit;font-size:14px;line-height:1.7;background:#0F1A33;border-radius:10px;padding:14px 16px;margin:0}
+.r-tabs{display:flex;gap:6px;margin-bottom:10px}
+.r-bar{display:flex;align-items:center;gap:10px;margin-bottom:8px;font-size:13.5px}
+.r-bar select{width:auto}
+.r-tb{width:100%;border-collapse:collapse;font-size:13.5px}
+.r-tb td,.r-tb th{padding:7px 6px;border-bottom:1px solid #24365A;text-align:left;vertical-align:top}
+.r-tb th{font-size:12px;color:#9FB0C8;font-weight:400}
+.r-tb td:nth-child(3){width:130px}.r-tb td:nth-child(4){width:150px}
+.r-tb tr.done td:nth-child(2){text-decoration:line-through;color:#9FB0C8}
+.r-from{font-size:12px;color:#9FB0C8;margin-top:2px}
+.r-meet,.r-when{list-style:none;margin:0;padding:0}
+.r-meet li,.r-when li{display:flex;gap:12px;align-items:center;padding:10px 8px;border-bottom:1px solid #24365A;font-size:14px}
+.r-meet li{cursor:pointer}.r-meet li:hover{background:#1E2E50}
+.r-meet span,.r-when span{color:#C9D6E8;font-size:13px}.r-meet .lk{color:#7FD3E0}
+.mbox details summary{cursor:pointer;margin:10px 0 6px;color:#C9D6E8;font-size:13.5px}
+.legend{position:absolute;right:14px;bottom:14px;display:grid;grid-template-columns:repeat(4,auto);gap:6px;background:#FCFDFEE6;border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.lg{display:flex;align-items:center;gap:6px;font-size:12px}
+.lg .b{width:20px;height:20px;border-radius:10px;color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:11px}
+#loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:16px;color:var(--sub);background:#E6ECF3}
+.side{overflow:auto;padding:14px;display:flex;flex-direction:column;gap:14px;border-left:1px solid var(--line)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.ptitle{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700;margin:0 0 10px}
+.ptitle .sp{flex:1}
+.ptitle .hint2{font-weight:400;font-size:12px;color:var(--sub)}
+.link{border:0;background:none;color:var(--teal);font-size:12px;padding:0}
+.flow{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.step{border:1px solid var(--line);border-radius:10px;padding:7px 10px;background:#F7F9FC}
+.step .n{font-size:22px;font-weight:700;line-height:1.15}
+.step .l{font-size:12px;color:var(--sub)}
+.calc{display:none;margin-top:10px;font-size:12px;color:var(--ink);line-height:1.6;background:#F3F5F9;border-radius:8px;padding:8px 10px}
+.calc.show{display:block}
+.calc table{border-collapse:collapse;width:100%}
+.calc td{padding:2px 4px;border-bottom:1px solid var(--line);vertical-align:top}
+.tcard{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-left:4px solid var(--assigned);border-radius:8px;padding:8px 10px;margin-bottom:8px;background:#fff}
+.tcard div{flex:1}
+.tcard .meta{font-size:12px;color:var(--sub)}
+.tcard button{border:1px solid var(--assigned);background:#fff;color:var(--assigned);border-radius:6px;padding:4px 10px;font-size:12px}
+.tcard.pick{background:#EEF3FD}
+.empty{font-size:12px;color:var(--sub)}
+.feed{list-style:none;margin:0;padding:0;font-size:13px}
+.feed li{display:flex;gap:8px;padding:6px 0;border-bottom:1px solid #EDF1F6;line-height:1.45}
+.feed .t{color:var(--sub);font-size:12px;min-width:38px;font-variant-numeric:tabular-nums}
+.feed .d{width:8px;height:8px;border-radius:50%;margin-top:6px;flex:none}
+.mask{position:fixed;inset:0;background:rgba(20,33,61,.25);display:none}
+.mask.show{display:block}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:400px;background:var(--card);border-left:1px solid var(--line);padding:20px;transform:translateX(100%);transition:transform .25s;overflow:auto}
+.drawer.show{transform:none}
+.drawer h2{margin:0;font-size:20px;display:flex;align-items:center;gap:10px}
+.drawer .av{width:56px;height:56px;border-radius:28px;background:#E6ECF3;object-fit:contain;object-position:center top}
+.drawer .role{color:var(--sub);font-size:13px;margin:6px 0 14px}
+.row{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:10px}
+.row .h{display:flex;align-items:center;gap:8px;font-weight:700}
+.row .st{font-size:12px;color:#fff;padding:2px 8px;border-radius:10px;font-weight:400}
+.row p{margin:6px 0 0;font-size:13px;color:var(--ink);line-height:1.5}
+.row .acts{display:flex;gap:6px;margin-top:8px}
+.row .acts button{font-size:12px;padding:4px 10px;border-radius:6px;border:1px solid var(--navy);background:#fff;color:var(--navy)}
+.row .acts button.pri{background:var(--navy);color:#fff}
+.row .acts button:disabled{opacity:.4;cursor:default}
+.drawer .x{float:right;border:0;background:none;font-size:22px;color:var(--sub)}
+.note{font-size:12px;color:var(--sub);margin-top:12px;line-height:1.6;border-top:1px solid var(--line);padding-top:10px}
+</style>
+</head>
+<body class="mgr">
+<header>
+  <h1>研發文管課 數位辦公室</h1><span class="tag0">3D 原型・示範資料</span>
+  <span class="sp"></span>
+  <div class="seg" id="viewSeg"><button data-v="mgr" class="on">主管視角</button><button data-v="member">成員視角</button></div>
+  <button class="hbtn on" id="sfxBtn" title="走路、飛行與慶祝的音效">音效：開</button>
+  <button class="hbtn" id="bwBtn" title="主持雙週會：按下一項推進，會中記錄結論與待辦">雙週會</button>
+  <button class="hbtn" id="wkBtn" title="主持週二週會：依儀表板週報逐人報告">週會</button>
+  <button class="hbtn" id="recBtn" title="會議紀錄、待辦追蹤、會議時間">會議紀錄<span class="bdg" id="recBdg" hidden></span></button>
+  <span class="demo"><button class="hbtn" id="demoBtn" title="自動播放，DEMO 用">示範播放 ▾</button><span class="menu" id="demoMenu" hidden><button class="hbtn" id="playBtn">播放一天</button><button class="hbtn" id="meetBtn">雙週會示範</button></span></span>
+  <span class="clock" id="clock">12/09（三）09:00</span>
+</header>
+<div class="mwrap" id="mWrap" hidden><div class="mbox" id="mBox"></div></div>
+<div class="app">
+  <div id="stage">
+    <div id="tags"></div>
+    <div class="views" id="views"><button data-c="all" class="on">全景</button><button data-c="work">工作區</button><button data-c="boss">主管室</button><button data-c="meet">會議區</button><button data-c="ai">AI 員工區</button><button data-c="fit" class="fit" title="把目前區域調整到合適的角度與大小">自動調整</button></div>
+    <div class="hint" id="hint"></div>
+    <div class="mc"><img id="mcImg" alt="AI 助理 Micai"><div><div class="who" id="mcWho">Micai</div><div class="txt" id="mcTxt"></div><div class="act" id="mcAct"></div></div></div>
+    <div class="legend" id="legend"></div>
+    <div class="agenda" id="agenda" hidden></div>
+    <div class="remind" id="remind" hidden></div>
+    <div id="loading">3D 辦公室載入中…</div>
+  </div>
+  <aside class="side">
+    <section class="panel">
+      <div class="ptitle">任務流程<span class="sp"></span><button class="link" id="calcBtn">怎麼算</button></div>
+      <div class="flow" id="flow"></div>
+      <div class="calc" id="calc"></div>
+    </section>
+    <section class="panel">
+      <div class="ptitle">待接任務<span class="hint2">按「指派」再點一位同仁</span></div>
+      <div id="pool"></div>
+    </section>
+    <section class="panel">
+      <div class="ptitle">今日動態</div>
+      <ul class="feed" id="feed"></ul>
+    </section>
+  </aside>
+</div>
+<div class="mask" id="mask"></div>
+<div class="drawer" id="drawer"></div>
+
+<script>
+setTimeout(() => { if (!window.__ok) document.getElementById('loading').textContent = '3D 元件載入失敗：請確認電腦可以連到網路（cdn.jsdelivr.net）後重新整理'; }, 12000);
+</script>
+<script src="micai-data.js"></script>
+<script src="team-data.js"></script>
+<script src="meeting-data.js"></script>
+<script>
+if (new URLSearchParams(location.search).has('embed')) document.addEventListener('DOMContentLoaded', () => document.body.classList.add('embed'));
+// 放在儀表板裡時：用儀表板「設定」存的 monday token 直接讀雙週會看板（唯讀），不需要 meeting-data.js
+(async () => {
+  let S = {}; try { S = JSON.parse(localStorage.getItem('cfdash.settings') || '{}'); } catch {}
+  if (!S.token || S.demo) return;
+  const BOARD = 5032201982, COLS = {status: 'color_mm8v49yd', unit: 'color_mm97fa7', type: 'dropdown_mm8v2sv3', eval: 'color_mm8zj6e1', reply: 'long_text_mm8v396c', due: 'date_mm8v6h6j', done: 'date_mm8yddpb', owner: 'multiple_person_mm9w6b59'};
+  const GROUPS = {group_title: '待討論', group_mkqr8kb5: '改善中', group_mm921ay5: '驗收中'};
+  const q = async query => { const r = await fetch('https://api.monday.com/v2', {method: 'POST', headers: {'Content-Type': 'application/json', Authorization: S.token, 'API-Version': '2025-04'}, body: JSON.stringify({query})});
+    const j = await r.json(); if (j.errors || !j.data) throw new Error('monday 回應錯誤'); return j.data; };
+  try {
+    const at = (await q('query{ boards(ids:' + BOARD + '){ columns{ id title } } }')).boards[0].columns.find(c => c.title.includes('議程類型'));
+    if (at) COLS.agendaType = at.id;                      // 看板加了「議程類型」欄（問題 QA／功能分享／教育訓練）就讀它
+    const ids = Object.values(COLS).map(c => '"' + c + '"').join(',');
+    const b = (await q('query{ boards(ids:' + BOARD + '){ name columns(ids:[' + ids + ']){ id title } items_page(limit:200){ items{ id name group{ id title } column_values(ids:[' + ids + ']){ id text } } } } }')).boards[0], titles = Object.fromEntries(b.columns.map(c => [c.id, c.title]));
+    const all = b.items_page.items.map(it => { const v = Object.fromEntries(it.column_values.map(c => [c.id, (c.text || '').trim()])), o = {id: it.id, name: it.name, group: it.group.id, groupTitle: it.group.title}; for (const [k, c] of Object.entries(COLS)) o[k] = v[c] || ''; return o; });
+    const count = g => all.filter(i => i.group === g).length;
+    window.BIWEEKLY = {fetchedAt: new Date().toLocaleString('zh-TW', {hour12: false, timeZone: 'Asia/Taipei'}), board: b.name, boardUrl: 'https://chingfeng-bunch.monday.com/boards/' + BOARD,
+      columnTitles: Object.fromEntries(Object.entries(COLS).map(([k, c]) => [k, titles[c] || c])),
+      counts: {write: count('group_mm8ywrvg'), approve: count('topics'), discuss: count('group_title'), improve: count('group_mkqr8kb5'), verify: count('group_mm921ay5'), closed: count('group_mkqrsr6j')},
+      items: all.filter(i => GROUPS[i.group]).map(i => ({...i, stage: GROUPS[i.group]})), live: true};
+  } catch (e) { console.warn('雙週會議程改用備用資料：', e.message); }
+})();
+</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+
+const $ = s => document.querySelector(s);
+const FONT = "'Noto Sans TC','Microsoft JhengHei',sans-serif";
+
+/* ========== 資料（示範） ========== */
+const ST = {
+  idle:     {t:'待命',      c:'#8A94A6', b:'z',  m:'沒有執行中的任務'},
+  assigned: {t:'接任務',    c:'#2F6FDE', b:'新', m:'2 天內新指派'},
+  working:  {t:'執行中',    c:'#0B8A7A', b:'…',  m:'狀態為執行中'},
+  question: {t:'卡住／提問', c:'#D98A00', b:'?',  m:'提出問題或填逾期原因'},
+  review:   {t:'送審中',    c:'#7A4FD1', b:'審', m:'狀態為主管審核中'},
+  rework:   {t:'退回修正',  c:'#D2552B', b:'!',  m:'狀態為被退回調整'},
+  done:     {t:'完成慶祝',  c:'#2E9E4F', b:'✓',  m:'24 小時內結案'},
+  paused:   {t:'暫緩',      c:'#A0A7B4', b:'Ⅱ',  m:'狀態為暫緩'}
+};
+const MEMBERS = [
+  {id:'m1', name:'Jennifer', grp:'ops', color:'#3D6FB6', hair:'#2B2B33', long:true},
+  {id:'m2', name:'Ann',      grp:'ops', color:'#5B8FD6', hair:'#3B2A22', long:false},
+  {id:'m3', name:'Sandy',    grp:'ops', color:'#2C6E8F', hair:'#5A3B2A', long:true},
+  {id:'m4', name:'Ritana',   grp:'doc', color:'#3F8F5F', hair:'#1F1F26', long:true},
+  {id:'m5', name:'Susan',    grp:'doc', color:'#7FA65A', hair:'#3B2A22', long:false},
+  {id:'m6', name:'Cheryl',   grp:'doc', color:'#2E7D6B', hair:'#2B2B33', long:true}
+];
+const GRP = {ops:{name:'營運流程組', c:'#2F6FDE', rug:'#D6E3F6', ink:'#2559B3'}, doc:{name:'文件管理組', c:'#2E8B57', rug:'#DCEDDC', ink:'#2D7448'}};
+MEMBERS.forEach(m => m.role = GRP[m.grp].name);
+let tasks = [
+  {id:1, who:'m1', name:'ECR 變更單彙整',      stage:'working', due:3,  note:'已完成 8／12 張'},
+  {id:2, who:'m1', name:'圖面編號規則修訂',    stage:'paused',  due:20, note:'等 ISO 改版後再做'},
+  {id:3, who:'m2', name:'新品 BOM 建檔',       stage:'assigned',due:6,  note:'昨天 16:20 由主管指派'},
+  {id:4, who:'m3', name:'料號對照表比對',      stage:'issue',   due:-1, note:'問題：有 14 筆舊料號找不到對應'},
+  {id:5, who:'m3', name:'CF BOM 欄位整理',     stage:'working', due:9,  note:''},
+  {id:6, who:'m4', name:'ISO 9001 程序書改版', stage:'review',  due:2,  note:'12/08 送審'},
+  {id:7, who:'m5', name:'客戶規格書翻譯',      stage:'rework',  due:-2, note:'退回原因：第 3 章單位需統一'},
+  {id:8, who:'m6', name:'十一月文件稽核報告',  stage:'closed',  due:0,  note:'今天 08:45 結案', today:true},
+  {id:9, who:'m6', name:'專案文件歸檔清單',    stage:'working', due:12, note:''},
+  {id:10,who:'m2', name:'monday 教育訓練教材', stage:'paused',  due:15, note:'等系統調整完成'},
+  {id:11,who:null, name:'舊版圖面掃描建檔',    stage:'new',     due:14, note:'業務部提出'},
+  {id:12,who:null, name:'供應商規格書收集',    stage:'new',     due:10, note:'採購部提出'}
+];
+let closedWeek = 5, view = 'mgr', picking = null, minutes = 9*60;
+const T = id => tasks.find(t => t.id === id);
+const now = () => `${String(Math.floor(minutes/60)).padStart(2,'0')}:${String(minutes%60).padStart(2,'0')}`;
+
+function stateOf(id){
+  const my = tasks.filter(t => t.who === id), has = s => my.some(t => t.stage === s);
+  if (has('issue')) return 'question';
+  if (has('rework')) return 'rework';
+  if (has('filing') || my.some(t => t.stage==='closed' && t.today)) return 'done';
+  if (has('review') && !has('working')) return 'review';
+  if (has('assigned')) return 'assigned';
+  if (has('working')) return 'working';
+  if (has('review')) return 'review';
+  if (has('paused')) return 'paused';
+  return 'idle';
+}
+
+/* ========== 3D 場景 ========== */
+const stage = $('#stage');
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+stage.prepend(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#E6ECF3');
+const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 300);
+camera.position.set(18, 17, 20);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(-1.2, 0, -1.6); controls.enableDamping = true;
+controls.minDistance = 10; controls.maxDistance = 130; controls.minPolarAngle = 0.35; controls.maxPolarAngle = 1.25;
+controls.minAzimuthAngle = 0.05; controls.maxAzimuthAngle = 1.5;
+function resize(){ const w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(w, h, false); camera.aspect = w/h; camera.updateProjectionMatrix(); }
+const ro = new ResizeObserver(resize); ro.observe(stage);
+
+scene.add(new THREE.HemisphereLight('#FFFFFF', '#C9B9A0', 1.15));
+const sun = new THREE.DirectionalLight('#FFF4E5', 2.1);
+sun.position.set(12, 22, 10); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, {left:-22, right:22, top:22, bottom:-22, near:1, far:70});
+sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03; scene.add(sun);
+
+const M = (c, o={}) => new THREE.MeshStandardMaterial({color:c, roughness:.78, metalness:0, ...o});
+function mesh(geo, mat, x=0, y=0, z=0, shadow=true){ const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = shadow; m.receiveShadow = true; return m; }
+function box(w, h, d, mat, x, y, z, r=.04){ const rr = Math.min(r, w/2-.001, h/2-.001, d/2-.001); return mesh(rr > .005 ? new RoundedBoxGeometry(w, h, d, 3, rr) : new THREE.BoxGeometry(w, h, d), mat, x, y, z); }
+function cyl(rt, rb, h, mat, x, y, z, seg=24){ return mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat, x, y, z); }
+function canvasTex(w, h, draw){
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); draw(g, w, h);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.userData = {g, w, h, draw}; return t;
+}
+function redraw(t){ const {g, w, h, draw} = t.userData; g.clearRect(0, 0, w, h); draw(g, w, h); t.needsUpdate = true; }
+function floorText(text, x, z, w=3, size=56, color='#6B7A8F', rot=0){
+  const tex = canvasTex(512, 128, (g, W, H) => { g.fillStyle = color; g.font = `700 ${size}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, W/2, H/2); });
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w/4), new THREE.MeshBasicMaterial({map:tex, transparent:true, depthWrite:false}));
+  m.rotation.x = -Math.PI/2; m.rotation.z = rot; m.position.set(x, .035, z); scene.add(m); return m;
+}
+function wrapText(g, text, maxW){ const out = []; let line = ''; for (const ch of text){ if (g.measureText(line+ch).width > maxW){ out.push(line); line = ch; } else line += ch; } if (line) out.push(line); return out; }
+
+/* ========== 圖卡（人物與辦公桌都是面向鏡頭的圖片） ========== */
+const TEAM = window.TEAM || {size: {}, img: {}, group: []};
+const TX = {};
+function tex(key){
+  if (!TX[key] && TEAM.img[key]){ const t = new THREE.TextureLoader().load(TEAM.img[key]); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; TX[key] = t; }
+  return TX[key] || null;
+}
+Object.keys(TEAM.img).forEach(tex);   // 先全部解碼，切換姿勢時才不會閃
+const CARD_GEO = new THREE.PlaneGeometry(1, 1).translate(0, .5, 0);
+const cardMat = map => new THREE.MeshBasicMaterial({map, transparent: true, alphaTest: .03, depthWrite: false, toneMapped: false, side: THREE.DoubleSide});
+const DESK_K = 1.45;   // 辦公桌圖放大倍數（跟人物比例）
+const BB = {yaw: 0, tilt: 0};   // 每幀依鏡頭更新：圖卡朝鏡頭水平轉向、上緣往後仰一半角度
+const billboards = [];
+function blob(r){ const m = mesh(new THREE.CircleGeometry(r, 28), new THREE.MeshBasicMaterial({color:'#1B2433', transparent:true, opacity:.13, depthWrite:false}), 0, .02, 0, false); m.rotation.x = -Math.PI/2; m.scale.y = .55; return m; }
+// 辦公桌圖卡：圖上加名牌
+function deskCard(key, x, z, plate){
+  const [w0, h0] = TEAM.size[key] || [2.6, 1.6], w = w0*DESK_K, h = h0*DESK_K, c = document.createElement('canvas'), g = c.getContext('2d');
+  const im = new Image(); im.onload = () => {
+    c.width = im.width; c.height = im.height; g.drawImage(im, 0, 0);
+    if (plate){
+      const W = c.width, H = c.height, pw = W*.6, ph = H*.17, px = (W - pw)/2, py = H*.63;
+      g.fillStyle = '#FFFFFF'; g.beginPath(); g.roundRect(px, py, pw, ph, ph*.18); g.fill();
+      g.fillStyle = plate.c; g.beginPath(); g.roundRect(px, py, ph*.16, ph, [ph*.18, 0, 0, ph*.18]); g.fill();
+      g.fillStyle = '#14213D'; g.font = `700 ${ph*.5}px ${FONT}`; g.textBaseline = 'middle'; g.fillText(plate.name, px + ph*.42, py + ph*.53);
+      g.fillStyle = plate.ink; g.font = `400 ${ph*.3}px ${FONT}`; g.textAlign = 'right'; g.fillText(plate.role, px + pw - ph*.25, py + ph*.56); g.textAlign = 'left';
+    }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; card.material.map = t; card.material.needsUpdate = true;   // 圖載入後才建貼圖（尺寸不能事後改）
+  };
+  im.src = TEAM.img[key] || '';
+  const grp = new THREE.Group(); grp.position.set(x, 0, z);
+  const card = new THREE.Mesh(CARD_GEO, cardMat(null)); card.scale.set(w, h, 1); grp.add(card, blob(w*.5));
+  scene.add(grp); billboards.push(card); return grp;
+}
+
+// 地板與區域
+const woodTex = canvasTex(512, 512, (g, W, H) => {
+  g.fillStyle = '#E4D5BB'; g.fillRect(0, 0, W, H);
+  for (let i = 0; i < 8; i++){ g.fillStyle = i%2 ? '#E0D0B4' : '#E7D9C1'; g.fillRect(0, i*64, W, 62); g.fillStyle = '#D3C2A3'; g.fillRect(((i*157)%W), i*64, 2, 64); }
+});
+woodTex.wrapS = woodTex.wrapT = THREE.RepeatWrapping; woodTex.repeat.set(5, 3.5);
+const floor = mesh(new THREE.PlaneGeometry(28, 18), M('#FFFFFF', {map:woodTex}), 0, 0, 0, false); floor.rotation.x = -Math.PI/2; scene.add(floor);
+const base = box(28.4, .4, 18.4, M('#C7CED8'), 0, -.21, 0, 0); scene.add(base);
+const ROW = {ops: {z: -4.6, xs: [3.0, -1.2, -5.4], sign: [5.8, -4.3]}, doc: {z: 2.5, xs: [1.8, -2.4, -6.6], sign: [4.4, 2.1]}};
+for (const k of ['ops', 'doc']){
+  const G = GRP[k], R = ROW[k], cx = (R.xs[0] + R.xs[2])/2, [sx, sz] = R.sign;
+  scene.add(box(R.xs[0] - R.xs[2] + 3.8, .025, 3.5, M(G.rug, {roughness:.95}), cx, .013, R.z - .4, 0));
+  scene.add(cyl(.05, .05, 2.75, legM0(), sx, 1.375, sz, 10), cyl(.3, .3, .04, legM0(), sx, .02, sz, 20));
+  const tex = canvasTex(512, 160, (g, W, H) => { g.fillStyle = G.c; g.fillRect(0, 0, W, H); g.fillStyle = '#FFFFFF'; g.font = `700 76px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(G.name, W/2, H/2+4); });
+  scene.add(mesh(new THREE.PlaneGeometry(1.7, .53), new THREE.MeshBasicMaterial({map:tex}), sx, 2.75, sz+.03, false));
+  scene.add(box(1.76, .59, .05, M('#FFFFFF'), sx, 2.75, sz, .02));
+}
+function legM0(){ return M('#6F7787'); }
+scene.add(box(6.9, .025, 6.9, M('#EBE4D8'), 10.5, .013, -5.5, 0));                     // 主管室
+const rug = cyl(1, 1, .025, M('#D5E6DF', {roughness:.95}), 9.4, .013, 5.0, 48); rug.scale.set(6.9, 1, 3.6); rug.rotation.y = .72; scene.add(rug); // 會議區
+scene.add(cyl(2.5, 2.5, .025, M('#D4ECF2'), -10.4, .013, 5.2, 48));                    // AI 員工區
+floorText('主管室', 12.6, -2.7, 2.6); floorText('會議區', 13.2, 8.4, 2.6); floorText('AI 員工區', -10.4, 7.95, 3); floorText('歸檔區', -12.2, -2.4, 2.6); 
+
+// 牆面
+const wallM = M('#F4F1EC'), trimM = M('#D9D2C7');
+scene.add(box(28.4, 4, .3, wallM, 0, 2, -9.15, .02), box(.3, 4, 18.4, wallM, -14.15, 2, 0, .02));
+scene.add(box(28, .18, .06, trimM, 0, .09, -8.98, 0), box(.06, .18, 18, trimM, -13.98, .09, 0, 0));
+const glassBlue = M('#BFDCEB', {roughness:.15}), frameM = M('#FFFFFF');
+for (const x of [-10.6, -6.6, 5.2, 10.5]){ scene.add(box(2.7, 1.9, .08, frameM, x, 2.35, -8.98, .02), box(2.45, 1.7, .05, glassBlue, x, 2.35, -8.93, 0)); }
+for (const z of [0.4, 5]){ scene.add(box(.08, 1.9, 2.7, frameM, -13.98, 2.35, z, .02), box(.05, 1.7, 2.45, glassBlue, -13.93, 2.35, z, 0)); }
+const signTex = canvasTex(1024, 192, (g, W, H) => { g.fillStyle = '#14213D'; g.fillRect(0, 0, W, H); g.fillStyle = '#FFFFFF'; g.font = `700 92px ${FONT}`; g.textBaseline = 'middle'; g.fillText('研發文管課', 40, H/2); g.fillStyle = '#7FD3E0'; g.font = `400 56px ${FONT}`; g.fillText('數位辦公室', 560, H/2+6); });
+const sign = mesh(new THREE.PlaneGeometry(3.6, .675), new THREE.MeshBasicMaterial({map:signTex}), -13.93, 3.35, 2.7, false); sign.rotation.y = Math.PI/2; scene.add(sign);
+
+// 任務白板
+const boardTex = canvasTex(1200, 500, drawBoard);
+scene.add(box(6.3, 2.65, .12, M('#DCE2EA'), -1, 2.05, -8.92, .04));
+const boardFace = mesh(new THREE.PlaneGeometry(6.1, 2.54), new THREE.MeshBasicMaterial({map:boardTex}), -1, 2.05, -8.85, false); scene.add(boardFace);
+scene.add(box(6.3, .08, .3, M('#B8C2CF'), -1, .74, -8.85, .02));
+function drawBoard(g, W, H){
+  g.fillStyle = '#FBFCFD'; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#14213D'; g.font = `700 44px ${FONT}`; g.fillText('任務白板・待接任務', 36, 66);
+  const pool = tasks.filter(t => t.stage === 'new'), cols = ['#FFE08A', '#BFE0FF', '#FFC9D6', '#CDEFC9'];
+  pool.slice(0, 3).forEach((t, i) => {
+    const x = 36 + i*262, y = 100;
+    g.save(); g.translate(x+120, y+150); g.rotate((i%2 ? 1 : -1) * .025); g.fillStyle = cols[i%4]; g.fillRect(-120, -150, 240, 300); g.restore();
+    g.fillStyle = '#14213D'; g.font = `700 32px ${FONT}`;
+    wrapText(g, t.name, 200).slice(0, 3).forEach((l, k) => g.fillText(l, x+20, y+56+k*42));
+    g.font = `400 24px ${FONT}`; g.fillStyle = '#3D4A5C'; g.fillText(t.note, x+20, y+230); g.fillText(`預計 ${t.due} 天`, x+20, y+266);
+  });
+  if (!pool.length){ g.fillStyle = '#5A6779'; g.font = `400 32px ${FONT}`; g.fillText('白板清空了，任務都有人接手', 40, 240); }
+  g.fillStyle = '#D5DEEA'; g.fillRect(838, 96, 3, 370);
+  const stats = [['執行中', cnt('working'), '#0B8A7A'], ['送審／退回', cnt('review'), '#7A4FD1'], ['本週結案', cnt('closed'), '#2E9E4F']];
+  stats.forEach(([l, n, c], i) => { g.fillStyle = c; g.font = `700 64px ${FONT}`; g.fillText(n, 880, 168+i*120); g.fillStyle = '#3D4A5C'; g.font = `400 28px ${FONT}`; g.fillText(l, 970, 160+i*120); });
+}
+
+// 歸檔櫃
+const cabM = M('#9AA7B8'), cabD = M('#B5C0CE');
+for (const z of [-6.6, -5.5, -4.4]){ const c = box(.9, 1.7, 1, cabM, -13.45, .85, z, .04); scene.add(c); for (const y of [.35, .85, 1.35]) scene.add(box(.04, .42, .86, cabD, -12.99, y, z, .01)); }
+
+// 書櫃、植物
+scene.add(box(.7, 2.2, 2.6, M('#C9B79C'), -13.6, 1.1, -0.9, .04));
+const bookCols = ['#3D6FB6', '#C0587E', '#4E9A6B', '#B7792F', '#6C5BB5', '#2C8C99'];
+for (let s = 0; s < 3; s++) for (let i = 0; i < 9; i++) scene.add(box(.36, .5, .2, M(bookCols[(i+s)%6]), -13.4, .45+s*.7, -2.0+i*.26, .02));
+function plant(x, z, s=1){ scene.add(cyl(.28*s, .22*s, .5*s, M('#E8E2D8'), x, .25*s, z)); const leaf = M('#5E9E6B', {flatShading:true}); for (const [dx, dy, dz, r] of [[0, .9, 0, .42], [.22, .75, .1, .3], [-.2, .78, -.08, .32]]) scene.add(mesh(new THREE.IcosahedronGeometry(r*s, 0), leaf, x+dx*s, dy*s, z+dz*s)); }
+plant(-13.3, -8.3); plant(6.3, -8.3, .9); plant(13.3, -8.3); plant(13.5, 8.5); plant(-13.3, 7.8);
+
+// 主管室（玻璃隔間）
+const glass = new THREE.MeshStandardMaterial({color:'#CFE9F3', roughness:.1, transparent:true, opacity:.28, depthWrite:false});
+const gl = (w, h, d, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), glass); m.position.set(x, y, z); scene.add(m); };
+gl(.06, 2.4, 7, 7.05, 1.2, -5.5); gl(1, 2.4, .06, 7.55, 1.2, -2.05); gl(4.5, 2.4, .06, 11.75, 1.2, -2.05);
+const beamM = M('#8E9AAB');
+scene.add(box(.1, .1, 7.1, beamM, 7.05, 2.42, -5.5, 0), box(7, .1, .1, beamM, 10.5, 2.42, -2.05, 0), box(.1, 2.4, .1, beamM, 7.05, 1.2, -2.05, 0), box(.1, 2.4, .1, beamM, 8.05, 1.2, -2.05, 0), box(.1, 2.4, .1, beamM, 9.5, 1.2, -2.05, 0));
+const woodDark = M('#B59A78'), legM = M('#6F7787');
+deskCard('desk/boss', 10.5, -6.0, {name: 'Michael', role: '主管', c: '#14213D', ink: '#3D4A5C'});
+const inbox = new THREE.Group();   // 待審文件改由主管頭上「審 N」顯示
+inbox.add(box(.62, .06, .46, M('#3A4A66'), 0, 0, 0, .02));
+const paperM = M('#FFFFFF'), paperP = M('#E7E1F7');
+function drawInbox(){ while (inbox.children.length > 1) inbox.remove(inbox.children[1]); const n = cnt('reviewOnly'); for (let i = 0; i < n; i++) inbox.add(box(.5, .03, .36, i%2 ? paperM : paperP, (i%2)*.03, .05+i*.035, 0, 0)); }
+
+// 會議區
+const MCX = 9.4, MCZ = 5.0, MAZ = .72, MCHAIR = [];
+// 橢圓長桌，7 席沿桌子後緣一字排開面向鏡頭，左右間距固定 1.95（比人物圖寬），主管在正中間，誰都不擋誰
+const MF = [Math.sin(MAZ), Math.cos(MAZ)], ML = [Math.cos(MAZ), -Math.sin(MAZ)];   // 朝鏡頭方向、左右方向
+const mAt = (lat, fwd) => [MCX + ML[0]*lat + MF[0]*fwd, MCZ + ML[1]*lat + MF[1]*fwd];
+{ const top = cyl(1, 1, .07, M('#D8C7AA'), MCX, .74, MCZ, 48); top.scale.set(4.1, 1, 1.2); top.rotation.y = MAZ; scene.add(top);
+  for (const l of [-2.6, 0, 2.6]){ const [x, z] = mAt(l, 0); scene.add(cyl(.12, .12, .72, legM, x, .36, z), cyl(.5, .5, .04, legM, x, .02, z)); } }
+[0, -1, 1, -2, 2, -3, 3].forEach(k => { const lat = k*1.95, [x, z] = mAt(lat, -1.95*Math.sqrt(1 - (lat/6.3)**2) - .3), face = Math.atan2(MF[0], MF[1]);
+  MCHAIR.push({x, z, face, g: chair(x, z, face, '#7FA7B8')}); });
+// 議程：讀 meeting-data.js（update-meeting.js 從 monday「雙週會問題與需求管理」看板產生）；沒有資料時用示範議程
+const DEMO_AGENDA = [
+  {who:'boss', title:'系統調整需求審核', note:'待審 2 件：核准 1 件、請提出者補資料 1 件'},
+  {who:'m1',   title:'營運流程組進度',   note:'ECR 變更單已送審，新品 BOM 建檔進行中'},
+  {who:'micai',title:'結論與分工',       note:'3 項待辦，各自指派負責人與完成日'}
+];
+const SPEAKERS = ['m1', 'm2', 'm3'];   // 看板「系統團隊負責人」沒填時，由系統管理團隊（營運流程組）依年資輪流代為報告
+// monday 名稱像「Jennifer.Huang_黃宜靖」：取第一位負責人的英文名對到成員
+function ownerOf(txt){
+  const first = (txt || '').split(',')[0].trim().toLowerCase(); if (!first) return null;
+  if (first.startsWith('michael')) return 'boss';
+  const m = MEMBERS.find(m => first.startsWith(m.name.toLowerCase())); return m ? m.id : null;
+}
+function buildAgenda(){
+  const B = window.BIWEEKLY;
+  if (!B || !Array.isArray(B.items)) return {from: '', real: false, list: DEMO_AGENDA};
+  const disc = B.items.filter(i => i.stage === '待討論'), track = B.items.filter(i => i.stage !== '待討論');
+  const by = k => disc.filter(i => (i.eval || '尚未評估') === k).length;
+  const evals = [...new Set(disc.map(i => i.eval || '尚未評估'))].map(k => `${k} ${by(k)}`).join('、');
+  const list = [{who:'boss', title:'開場：本次議題', note:`待討論 ${disc.length} 件（初步評估：${evals || '無'}）；改善中 ${B.counts.improve} 件、驗收中 ${B.counts.verify} 件`}];
+  let rot = 0;
+  disc.slice(0, 6).forEach(i => { const o = ownerOf(i.owner); list.push({who: o || SPEAKERS[rot++ % SPEAKERS.length], stand: !o, title: i.name, note: `${i.unit || '—'}｜${i.type || '未分類'}｜初步評估：${i.eval || '尚未評估'}${o ? '' : '｜負責人：未填'}${i.reply ? '｜' + i.reply : ''}`}); });
+  if (disc.length > 6) list.push({who:'boss', title:`其餘 ${disc.length - 6} 件待討論`, note:'時間不足時排入下次雙週會'});
+  if (track.length) list.push({who:'boss', title:`追蹤：改善中與驗收 ${track.length} 件`, note: track.slice(0, 3).map(i => `${i.name}（${i.stage}${i.due ? '，預計 ' + i.due : ''}）`).join('、')});
+  const parts = [];
+  if (by('可直接回覆')) parts.push(`可直接回覆 ${by('可直接回覆')} 件：會後回覆提出單位`);
+  if (by('待研究')) parts.push(`待研究 ${by('待研究')} 件：排入系統團隊評估`);
+  if (by('暫不調整')) parts.push(`暫不調整 ${by('暫不調整')} 件：說明原因`);
+  const other = disc.length - by('可直接回覆') - by('待研究') - by('暫不調整'); if (other) parts.push(`其他 ${other} 件：會中決定`);
+  list.push({who:'micai', title:'結論與分工（依初步評估）', note: parts.join('；') || '本次沒有待討論議題'});
+  return {from: B.fetchedAt, real: true, list, n: disc.length};
+}
+let AG = buildAgenda(), AGENDA = AG.list, MEET_NAME = '雙週會';
+let agendaIdx = -1;
+const meetTex = canvasTex(1024, 768, drawMeet);
+const meetScreen = new THREE.Sprite(new THREE.SpriteMaterial({map: meetTex, transparent: true, depthWrite: false}));
+meetScreen.scale.set(4.4, 3.3, 1); { const [x, z] = mAt(-1.4, -3.9); meetScreen.position.set(x, 5.2, z); } meetScreen.visible = false; scene.add(meetScreen);
+function drawMeet(g, W, H){
+  const n = AGENDA.length, cur = AGENDA[agendaIdx];
+  g.fillStyle = '#14213D'; g.beginPath(); g.roundRect(0, 0, W, H, 40); g.fill();
+  g.fillStyle = '#7FD3E0'; g.font = `700 44px ${FONT}`; g.fillText(cur ? `${MEET_NAME}・議題 ${agendaIdx + 1} / ${n}` : MEET_NAME, 60, 96);
+  g.fillStyle = '#FFFFFF'; g.font = `700 78px ${FONT}`;
+  wrapText(g, cur ? cur.title : '會議結束', W - 120).slice(0, 3).forEach((l, k) => g.fillText(l, 60, 236 + k*100));
+  if (cur){ g.fillStyle = '#C9D6E8'; g.font = `400 48px ${FONT}`; g.fillText('報告：' + whoLabel(cur), 60, H - 70); }
+}
+const whoLabel = a => (a.who === 'boss' ? 'Michael' : a.who === 'micai' ? 'Micai' : ((MEMBERS.find(m => m.id === a.who) || {}).name || '')) + (a.stand ? '（代）' : '');
+const escH = t => String(t ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[c]);
+function drawAgenda(){
+  redraw(meetTex);
+  const cur = AGENDA[agendaIdx];
+  $('#agenda').innerHTML = `<div class="src">${AG.real ? `monday 雙週會看板（${escH(AG.from)}）` : '示範議程'}</div><h3>雙週會議程</h3><ol>${AGENDA.map((a, i) =>
+    `<li class="${i < agendaIdx ? 'done' : i === agendaIdx ? 'on' : ''}"><span class="n">${i < agendaIdx ? '✓' : i + 1}</span><span>${escH(a.title)}</span><span class="w">${escH(whoLabel(a))}</span></li>`).join('')}</ol>`
+    + (cur ? `<div class="note"><b>${escH(whoLabel(cur))} 報告</b>　${escH(cur.note)}</div>` : '<div class="note"><b>會議結束</b>　後續分工已記錄。</div>');
+}
+function agendaShow(on){ meetScreen.visible = on; $('#agenda').hidden = !on; if (on) drawAgenda(); }
+
+// AI 員工區
+scene.add(cyl(.95, 1.05, .14, M('#0B6E99'), -10.4, .07, 5.2, 40), cyl(.8, .8, .02, M('#7FD3E0'), -10.4, .15, 5.2, 40));
+for (const [x, z] of [[-12.5, 2.6], [-8.0, 7.2]]){ scene.add(cyl(.6, .66, .1, M('#C3D7DF'), x, .05, z, 32)); floorText('預留', x, z+1.05, 1.4, 52, '#7C99A6'); }
+deskCard('desk/original-clean', -12.4, 5.1, null);   // Micai 的工作桌
+// 團隊照片牆：點一下換下一張
+const photoTex = new THREE.TextureLoader().load(TEAM.group[0] || ''); photoTex.colorSpace = THREE.SRGBColorSpace;
+let photoIdx = 0;
+if (TEAM.group.length) scene.add(box(.08, 1.56, 2.68, M('#FFFFFF'), -13.97, 2.25, 7.55, .02));
+const photo = mesh(new THREE.PlaneGeometry(2.56, 1.44), new THREE.MeshBasicMaterial({map: photoTex, toneMapped: false}), -13.92, 2.25, 7.55, false); photo.rotation.y = Math.PI/2; if (TEAM.group.length) scene.add(photo);
+function nextPhoto(){ if (!TEAM.group.length) return; photoIdx = (photoIdx + 1) % TEAM.group.length; const t = new THREE.TextureLoader().load(TEAM.group[photoIdx]); t.colorSpace = THREE.SRGBColorSpace; photo.material.map = t; photo.material.needsUpdate = true; }
+
+function chair(x, z, rot, c='#3A4A66'){
+  const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = rot; const cm = M(c);
+  g.add(box(.62, .09, .6, cm, 0, .46, 0, .04), box(.6, .62, .08, cm, 0, .82, -.3, .04), cyl(.04, .04, .4, legM, 0, .23, 0, 8), cyl(.28, .28, .04, legM, 0, .03, 0, 16));
+  scene.add(g); return g;
+}
+function laptop(x, z, c){
+  const g = new THREE.Group(); g.position.set(x, .8, z);
+  g.add(box(.56, .025, .38, M('#C9CFD8'), 0, 0, 0, .01));
+  const lid = box(.56, .38, .025, M(c), 0, .18, -.2, .01); lid.rotation.x = -.18; g.add(lid);
+  scene.add(g); return g;
+}
+
+// 座位
+const SEATS = [...ROW.ops.xs.map(x => [x, ROW.ops.z]), ...ROW.doc.xs.map(x => [x, ROW.doc.z])];   // Jennifer、Ann、Sandy｜Ritana、Susan、Cheryl（越資深越靠主管室）
+const desks = SEATS.map(([x, z], i) => { const m = MEMBERS[i]; return deskCard('desk/' + m.id, x, z, {name: m.name, role: m.role, c: GRP[m.grp].c, ink: GRP[m.grp].ink}); });
+
+/* ========== 走動路線 ========== */
+const N = {WB:[0.9,-7.75], CB:[-12.2,-5.5], D1:[8.75,-1.2], D2:[8.75,-3.4], MD:[11.7,-4.5], MD2:[9.3,-4.5], MT:[6.8,3.2], AI:[-9.2,4.4]};
+const AZ = [-6.5, -1.6, 4.3], E = [['L0','CB'], ['R1','D1'], ['D1','D2'], ['D2','MD'], ['D2','MD2'], ['R2','MT'], ['L2','AI']];
+AZ.forEach((z, i) => {
+  const xs = [-8.6, 5, ...(i === 0 ? ROW.ops.xs : i === 1 ? ROW.doc.xs : [])].sort((a, b) => a - b);
+  const names = xs.map(x => x === -8.6 ? 'L'+i : x === 5 ? 'R'+i : `A${i}_${x}`);
+  xs.forEach((x, j) => { N[names[j]] = [x, z]; if (j) E.push([names[j-1], names[j]]); });
+  if (i){ E.push(['L'+(i-1), 'L'+i], ['R'+(i-1), 'R'+i]); }
+});
+E.push(['A0_-1.2', 'WB']);
+SEATS.forEach(([x, z], i) => { N['S'+i] = [x, z-.95]; E.push(['S'+i, `A${i < 3 ? 0 : 1}_${x}`]); });
+// 外圈走道 12 點，每個座位接最近的外圈點
+for (let j = 0; j < 12; j++){ const a = j/12*Math.PI*2; N['MG'+j] = mAt(Math.sin(a)*6.3, Math.cos(a)*3.3); if (j) E.push(['MG'+(j-1), 'MG'+j]); }
+E.push(['MG11', 'MG0']);
+for (let i = 0; i < 7; i++){ N['MC'+i] = [MCHAIR[i].x, MCHAIR[i].z]; let b = null; for (let j = 0; j < 12; j++){ const d = Math.hypot(N['MG'+j][0]-N['MC'+i][0], N['MG'+j][1]-N['MC'+i][1]); if (!b || d < b[1]) b = ['MG'+j, d]; } E.push(['MC'+i, b[0]]); }
+{ let best = null; for (let i = 0; i < 12; i++){ const d = Math.hypot(N['MG'+i][0]-N.MT[0], N['MG'+i][1]-N.MT[1]); if (!best || d < best[1]) best = ['MG'+i, d]; } E.push(['MT', best[0]]); }
+Object.assign(N, {BS:[10.5,-7.45], BA:[12.6,-7.45], BB:[12.6,-4.75]}); E.push(['BS','BA'], ['BA','BB'], ['BB','MD']);
+const ADJ = {}; for (const [a, b] of E){ (ADJ[a] ||= []).push(b); (ADJ[b] ||= []).push(a); }
+function route(a, b){
+  const dist = {[a]:0}, prev = {}, Q = new Set(Object.keys(N));
+  while (Q.size){
+    let u = null; for (const q of Q) if (dist[q] != null && (u == null || dist[q] < dist[u])) u = q;
+    if (u == null || u === b) break; Q.delete(u);
+    for (const v of ADJ[u] || []){ const nd = dist[u] + Math.hypot(N[u][0]-N[v][0], N[u][1]-N[v][1]); if (dist[v] == null || nd < dist[v]){ dist[v] = nd; prev[v] = u; } }
+  }
+  const p = []; let c = b; while (c && c !== a){ p.unshift(c); c = prev[c]; } return p;
+}
+
+/* ========== 音效（瀏覽器即時合成，不需音檔） ========== */
+let actx = null, sfxOn = true, noiseBuf = null;
+function audio(){
+  if (!actx){ try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; } }
+  if (actx.state === 'suspended') actx.resume().catch(() => {});
+  return actx;
+}
+document.addEventListener('pointerdown', () => audio());
+function noise(){
+  if (!noiseBuf){ const n = Math.floor(actx.sampleRate*.25); noiseBuf = actx.createBuffer(1, n, actx.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random()*2-1) * Math.pow(1-i/n, 2); }
+  return noiseBuf;
+}
+function canPlay(){ return sfxOn && actx && actx.state === 'running'; }
+let lastStep = 0;
+function footstep(pan, vol){
+  if (!canPlay()) return; const t = actx.currentTime;
+  if (t - lastStep < .09) return; lastStep = t;   // 多人同時走時不疊在一起
+  const p = actx.createStereoPanner(); p.pan.value = pan; p.connect(actx.destination);
+  const src = actx.createBufferSource(); src.buffer = noise(); src.playbackRate.value = .55 + Math.random()*.15;
+  const f = actx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 380 + Math.random()*120;
+  const g = actx.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t+.08);
+  src.connect(f).connect(g).connect(p); src.start(t); src.stop(t+.14);
+  const o = actx.createOscillator(); o.frequency.setValueAtTime(120, t); o.frequency.exponentialRampToValueAtTime(60, t+.07);
+  const og = actx.createGain(); og.gain.setValueAtTime(vol*.35, t); og.gain.exponentialRampToValueAtTime(.001, t+.08);
+  o.connect(og).connect(p); o.start(t); o.stop(t+.09);
+}
+function whoosh(){
+  if (!canPlay()) return; const t = actx.currentTime;
+  const src = actx.createBufferSource(); src.buffer = noise(); src.loop = true;
+  const f = actx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 1.2; f.frequency.setValueAtTime(300, t); f.frequency.exponentialRampToValueAtTime(1600, t+.5); f.frequency.exponentialRampToValueAtTime(500, t+1.1);
+  const g = actx.createGain(); g.gain.setValueAtTime(.001, t); g.gain.exponentialRampToValueAtTime(.18, t+.3); g.gain.exponentialRampToValueAtTime(.001, t+1.2);
+  src.connect(f).connect(g).connect(actx.destination); src.start(t); src.stop(t+1.25);
+}
+function chime(){
+  if (!canPlay()) return; const t = actx.currentTime;
+  [784, 988, 1319].forEach((hz, i) => { const o = actx.createOscillator(); o.type = 'sine'; o.frequency.value = hz; const g = actx.createGain(); const s0 = t + i*.11; g.gain.setValueAtTime(.001, s0); g.gain.exponentialRampToValueAtTime(.16, s0+.02); g.gain.exponentialRampToValueAtTime(.001, s0+.5); o.connect(g).connect(actx.destination); o.start(s0); o.stop(s0+.55); });
+}
+const sv = new THREE.Vector3();
+function stepFor(p){
+  sv.set(p.pos.x, 1, p.pos.z); const dist = sv.distanceTo(camera.position); sv.project(camera);
+  if (Math.abs(sv.x) > 1.2 || Math.abs(sv.y) > 1.2) return;
+  footstep(Math.max(-1, Math.min(1, sv.x)) * .5, .1 * Math.max(.35, Math.min(1, 22/dist)));
+}
+
+/* ========== 人物（GPT 動作圖） ========== */
+const WALK = 6.4, CH_K = 1.65, SPEED = 1.9;   // 每秒換腳次數＝WALK/π；人物放大倍數；走路速度（單位／秒）
+const V7 = ['idle','assigned','working','question','review','rework','paused','done'];
+// 動作對應：pick 白板拿任務、place 交文件、file 歸檔、talk 核准、explain 說明退回原因
+const ACT_IMG = {pick: 'task-received', place: 'task-delivering', file: 'task-delivering', talk: 'thumbsup', explain: 'task-reviewing', wave: 'wave'};
+const cr = new THREE.Vector3();
+class Person {
+  constructor(o, idx){
+    Object.assign(this, o); this.idx = idx; this.t = Math.random()*10; this.path = []; this.mode = 'sit'; this.act = null; this.busy = false;
+    this.g = new THREE.Group(); scene.add(this.g);
+    this.card = new THREE.Mesh(CARD_GEO, cardMat(null)); this.card.userData.pid = o.id; this.g.add(this.card, this.shadow = blob(.5));
+    billboards.push(this.card);
+    this.doc = {visible: false}; this.h = 2.4; this.key = null; this.flip = false; this.dir = 1;
+    if (o.home){ this.pos = new THREE.Vector3(o.home[0], 0, o.home[1]); this.node = null; }
+    else { this.node = 'S'+idx; this.pos = new THREE.Vector3(N[this.node][0], 0, N[this.node][1]); }
+    this.face = 0; this.faceT = 0;
+  }
+  go(dest){
+    const p = route(this.node, dest); this.node = dest; this.path = p.map(n => ({x:N[n][0], z:N[n][1]}));
+    this.mode = 'walk'; return new Promise(r => { this._res = r; if (!this.path.length){ this.mode = 'stand'; r(); } });
+  }
+  play(act, sec){ this.act = act; return new Promise(r => setTimeout(() => { this.act = null; r(); }, sec*1000)); }
+  sitDown(){ this.mode = 'sit'; this.faceT = 0; }
+  update(dt){
+    this.t += this.mode === 'walk' ? dt*(this.fast || 1) : dt;   // 走快時換腳也跟著快
+    if (this.mode === 'walk'){ const ph = Math.floor(this.t*WALK/Math.PI); if (ph !== this._ph){ this._ph = ph; stepFor(this); } }
+    if (this.path.length){
+      const tg = this.path[0], dx = tg.x-this.pos.x, dz = tg.z-this.pos.z, d = Math.hypot(dx, dz), step = SPEED*(this.fast || 1)*dt;
+      // 走路圖朝右；往畫面左邊走就左右翻轉
+      const sx = dx*Math.cos(BB.yaw) - dz*Math.sin(BB.yaw); if (Math.abs(sx) > d*.15) this.dir = sx >= 0 ? 1 : -1;
+      if (d <= step){ this.pos.x = tg.x; this.pos.z = tg.z; this.path.shift(); if (!this.path.length){ this.mode = 'stand'; this._res && this._res(); } }
+      else { this.pos.x += dx/d*step; this.pos.z += dz/d*step; }
+    }
+    this.pose();
+    this.g.position.set(this.pos.x, 0, this.pos.z);
+  }
+  imgKey(){
+    const st = this.manager ? null : stateOf(this.id);
+    if (this.mode === 'walk') return ['walk-1', 'walk-2'][Math.floor(this.t*WALK/Math.PI) % 2];
+    if (this.act) return ACT_IMG[this.act] || 'front';
+    if (this.meet && this.mode === 'sit') return this.talking ? 'task-collaborating' : 'idle';
+    if (st === 'done') return Math.floor(this.t*2.2) % 2 ? 'celebrate' : 'done';
+    if (this.mode === 'stand') return this.manager ? 'front' : 'front';
+    if (this.manager) return cnt('reviewOnly') ? 'working' : 'idle';
+    return st;
+  }
+  pose(){
+    const pose = this.imgKey(), key = (this.manager ? 'boss' : this.id) + '/' + pose, walking = this.mode === 'walk';
+    if (key !== this.key && TX[key]){ this.key = key; this.card.material.map = TX[key]; this.card.material.needsUpdate = true; }
+    const [w0, h0, cx0] = TEAM.size[this.key] || [1, 2.4, 0], w = w0*CH_K, h = h0*CH_K, cx = cx0*CH_K, flip = walking && this.dir < 0;
+    let y = 0;
+    if (walking) y = Math.abs(Math.sin(this.t*WALK))*.05;
+    else if (pose === 'celebrate' || pose === 'done') y = Math.max(0, Math.sin(this.t*6.9))*.18;
+    this.card.scale.set(flip ? -w : w, h, 1); this.card.position.set(flip ? -cx : cx, y, 0); this.h = h + y;
+    this.shadow.scale.set(Math.min(1.3, w*.8), Math.min(1.3, w*.8)*.55, 1);
+  }
+}
+
+const people = MEMBERS.map((m, i) => new Person(m, i));
+const boss = new Person({id:'boss', name:'Michael', color:'#14213D', hair:'#2B2B33', long:false, manager:true, home:[10.5, -7.45]}, -1);
+boss.node = 'BS';
+
+/* ========== Micai（AI 員工） ========== */
+const mtex = {}; for (const [k, v] of Object.entries(window.MICAI || {})){ const t = new THREE.TextureLoader().load(v); t.colorSpace = THREE.SRGBColorSpace; mtex[k] = t; }
+const micai = {
+  home: new THREE.Vector3(-10.4, 1.45, 5.2), pos: new THREE.Vector3(-10.4, 1.45, 5.2), pose: 'wave', job: '晨報', anim: null,
+  sprite: new THREE.Sprite(new THREE.SpriteMaterial({map: mtex.wave, transparent: true, depthWrite: false, toneMapped: false})),
+  shadow: mesh(new THREE.CircleGeometry(.45, 32), new THREE.MeshBasicMaterial({color:'#000000', transparent:true, opacity:.12, depthWrite:false}), 0, .17, 0, false),
+  setPose(k){ this.pose = k; if (mtex[k]) this.sprite.material.map = mtex[k]; $('#mcImg').src = (window.MICAI || {})[k] || ''; },
+  fly(to, dur=1.4){ whoosh(); this.anim = {from: this.pos.clone(), to: to.clone(), t: 0, dur}; this.setPose('jetpack'); return new Promise(r => this._res = r); },
+  update(dt, t){
+    if (this.anim){ const a = this.anim; a.t += dt; const k = Math.min(1, a.t/a.dur), e = k<.5 ? 2*k*k : 1-Math.pow(-2*k+2, 2)/2; this.pos.lerpVectors(a.from, a.to, e); this.pos.y += Math.sin(k*Math.PI)*1.1; if (k >= 1){ this.anim = null; this._res && this._res(); } }
+    this.sprite.position.set(this.pos.x, this.pos.y + Math.sin(t*2)*.07, this.pos.z);
+    this.shadow.position.set(this.pos.x, this.pos.y < 1.6 && Math.abs(this.pos.x-this.home.x) < .1 ? .17 : .03, this.pos.z);
+  }
+};
+micai.sprite.scale.set(2.6, 2.6, 1); micai.shadow.rotation.x = -Math.PI/2; scene.add(micai.sprite, micai.shadow);
+
+/* ========== 彩帶 ========== */
+const confetti = [];
+function burst(x, z){
+  chime();
+  const cs = ['#2E9E4F', '#2F6FDE', '#D98A00', '#7A4FD1', '#C0587E', '#2C8C99'];
+  for (let i = 0; i < 46; i++){
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(.08, .13), new THREE.MeshBasicMaterial({color:cs[i%6], side:THREE.DoubleSide}));
+    m.position.set(x, 2.1, z); scene.add(m);
+    confetti.push({m, v: new THREE.Vector3((Math.random()-.5)*3, 2.5+Math.random()*2.5, (Math.random()-.5)*3), r: new THREE.Vector3(Math.random()*8, Math.random()*8, 0), life: 2.4});
+  }
+}
+function updConfetti(dt){
+  for (let i = confetti.length-1; i >= 0; i--){
+    const c = confetti[i]; c.life -= dt; c.v.y -= 7*dt; c.v.multiplyScalar(.985); c.m.position.addScaledVector(c.v, dt); c.m.rotation.x += c.r.x*dt; c.m.rotation.y += c.r.y*dt;
+    if (c.m.position.y < .02){ c.m.position.y = .02; c.v.set(0, 0, 0); c.r.set(0, 0, 0); }
+    if (c.life <= 0){ scene.remove(c.m); c.m.geometry.dispose(); c.m.material.dispose(); confetti.splice(i, 1); }
+  }
+}
+
+/* ========== 頭上標籤 ========== */
+const tagWrap = $('#tags');
+function makeTag(id){ const el = document.createElement('div'); el.className = 'tg'; el.dataset.id = id; tagWrap.appendChild(el); return el; }
+people.forEach(p => p.tag = makeTag(p.id)); boss.tag = makeTag('boss'); micai.tag = makeTag('micai');
+const v3 = new THREE.Vector3();
+function layoutTags(list){
+  const w = stage.clientWidth, h = stage.clientHeight, placed = [], items = [];
+  for (const [el, x, y, z] of list){
+    v3.set(x, y, z).project(camera);
+    if (el.classList.contains('off') || v3.z > 1 || Math.abs(v3.x) > 1.3 || Math.abs(v3.y) > 1.3){ el.style.display = 'none'; continue; }
+    el.style.display = ''; items.push({el, cx: (v3.x+1)/2*w, by: (1-v3.y)/2*h, tw: el.offsetWidth, th: el.offsetHeight});
+  }
+  items.sort((a, b) => b.by - a.by);   // 畫面下方（離鏡頭近）的先放，後面的往上讓
+  for (const o of items){
+    let top = o.by - o.th; const left = o.cx - o.tw/2;
+    for (let n = 0; n < 12; n++){
+      const hit = placed.find(p => left < p.l + p.w + 4 && left + o.tw + 4 > p.l && top < p.t + p.h + 3 && top + o.th + 3 > p.t);
+      if (!hit) break; top = hit.t - o.th - 3;
+    }
+    placed.push({l: left, t: top, w: o.tw, h: o.th});
+    o.el.style.transform = `translate(${left}px,${top}px)`;
+  }
+}
+function placeTag(el, x, y, z){
+  v3.set(x, y, z).project(camera);
+  if (v3.z > 1){ el.style.display = 'none'; return; }
+  el.style.display = ''; const w = stage.clientWidth, h = stage.clientHeight;
+  el.style.transform = `translate(${(v3.x+1)/2*w}px,${(1-v3.y)/2*h}px) translate(-50%,-100%)`;
+}
+function renderTags(){
+  people.forEach(p => {
+    const st0 = stateOf(p.id), st = p.meet ? 'meet' : st0, s = p.meet ? MEETST(p) : ST[st0];
+    const od = tasks.filter(x => x.who === p.id && x.due < 0 && !['closed','filing'].includes(x.stage)).reduce((a, x) => Math.max(a, -x.due), 0);
+    const bub = st === 'working' ? '<span class="dots"><span></span><span></span><span></span></span>' : s.b;
+    p.tag.className = 'tg' + (['question','rework','assigned'].includes(st) || p.talking ? ' pulse' : '') + (picking ? ' pickable' : '') + (p.busy && !p.meet ? ' busy' : '') + (p.meet && p.mode === 'sit' && !p.talking ? ' off' : '');
+    p.tag.innerHTML = `<span class="b" style="background:${s.c}">${bub}</span><span class="nm"><i style="background:${GRP[p.grp].c}"></i>${p.name}${od ? ` <span class="od mgr-only">逾期 ${od} 天</span>` : ''}</span>`;
+  });
+  const n = cnt('reviewOnly');
+  boss.tag.className = 'tg' + (boss.talking ? ' pulse' : '') + (boss.meet && boss.mode === 'sit' && !boss.talking ? ' off' : '');
+  boss.tag.innerHTML = `<span class="b" style="background:${boss.meet ? MEETST(boss).c : '#14213D'}">${boss.meet ? MEETST(boss).b : n ? '審 '+n : '✓'}</span><span class="nm">Michael（主管）</span>`;
+  micai.tag.className = 'tg solo'; micai.tag.style.borderColor = '#9FCFDC'; micai.tag.innerHTML = `<span class="nm" style="color:#0B6E99">Micai・${micai.job}</span>`;
+}
+
+/* ========== 側欄 ========== */
+const FLOW = [['new','發起待接','#2F6FDE'], ['assigned','接任務','#2F6FDE'], ['working','執行中','#0B8A7A'], ['issue','問題回饋','#D98A00'], ['review','送審／退回','#7A4FD1'], ['closed','本週結案','#2E9E4F']];
+function cnt(k){
+  if (k === 'review') return tasks.filter(t => t.stage === 'review' || t.stage === 'rework').length;
+  if (k === 'reviewOnly') return tasks.filter(t => t.stage === 'review').length;
+  if (k === 'closed') return closedWeek;
+  return tasks.filter(t => t.stage === k).length;
+}
+$('#calc').innerHTML = `<b>每格數字怎麼算</b>（原型用示範資料；正式版從 monday 工作進度看板讀取）
+  <table><tr><td>發起（待接）</td><td>白板上還沒有負責人的任務</td></tr><tr><td>接任務</td><td>2 天內新指派、還沒開始</td></tr>
+  <tr><td>執行中</td><td>狀態＝執行中，且沒有提出問題</td></tr><tr><td>問題回饋</td><td>有提出問題（需新增「問題」欄）或填了逾期原因</td></tr>
+  <tr><td>送審／退回</td><td>主管審核中＋被退回重新調整</td></tr><tr><td>本週結案</td><td>本週一起改為結案歸檔的件數</td></tr></table>
+  人物一次只顯示一種狀態，優先順序：卡住／提問 → 退回修正 → 完成慶祝 → 送審中 → 接任務 → 執行中 → 暫緩 → 待命。主管桌上的文件疊數＝主管審核中的件數。`;
+$('#calcBtn').onclick = () => $('#calc').classList.toggle('show');
+$('#legend').innerHTML = Object.values(ST).map(s => `<div class="lg" title="${s.m}"><span class="b" style="background:${s.c}">${s.b}</span>${s.t}</div>`).join('');
+function renderSide(){
+  $('#flow').innerHTML = FLOW.map(([k, l, c]) => `<div class="step"><div class="n" style="color:${c}">${cnt(k)}</div><div class="l">${l}</div></div>`).join('');
+  const pool = tasks.filter(t => t.stage === 'new');
+  $('#pool').innerHTML = pool.length ? pool.map(t => `<div class="tcard${picking === t.id ? ' pick' : ''}"><div><b>${t.name}</b><div class="meta">${t.note}・預計 ${t.due} 天</div></div><button data-pick="${t.id}">${picking === t.id ? '取消' : '指派'}</button></div>`).join('') : '<div class="empty">白板清空了，任務都有人接手。</div>';
+  $('#pool').querySelectorAll('[data-pick]').forEach(b => b.onclick = () => { const id = +b.dataset.pick; setPicking(picking === id ? null : id); });
+}
+function setPicking(id){
+  picking = id; const t = id && T(id);
+  $('#hint').innerHTML = t ? `指派「${t.name}」：請點一位同仁<button id="hintX">取消</button>` : '';
+  $('#hint').classList.toggle('show', !!t); if (t) $('#hintX').onclick = () => setPicking(null);
+  refresh();
+}
+const feed = [];
+function log(text, color, time){ feed.unshift({time: time || now(), text, color}); $('#feed').innerHTML = feed.slice(0, 30).map(f => `<li><span class="t">${f.time}</span><span class="d" style="background:${f.color}"></span><span>${f.text}</span></li>`).join(''); }
+function say(pose, html, job, actions){
+  micai.setPose(pose); micai.job = job; $('#mcTxt').innerHTML = html; $('#mcWho').textContent = `Micai・${job}`;
+  $('#mcAct').innerHTML = (actions || []).map((a, i) => `<button data-i="${i}">${a.t}</button>`).join('');
+  $('#mcAct').querySelectorAll('button').forEach((b, i) => b.onclick = actions[i].f);
+  renderTags();
+}
+function refresh(){ renderTags(); renderSide(); redraw(boardTex); drawInbox(); }
+
+/* ========== 任務動作（人物會走動） ========== */
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const P = id => people.find(p => p.id === id);
+async function assignFlow(t, p){
+  if (p.busy) return; p.busy = true; setPicking(null);
+  log(`Michael 把「${t.name}」指派給 ${p.name}`, ST.assigned.c);
+  say('thumbsup', `已通知 ${p.name} 到白板接「${t.name}」。`, '問題分派');
+  await p.go('WB'); p.faceT = Math.PI; await p.play('pick', 1);
+  t.who = p.id; t.stage = 'assigned'; t.note = `${now()} 指派`; p.doc.visible = true; refresh();
+  await p.go('S'+p.idx); p.doc.visible = false; p.sitDown(); p.busy = false; refresh();
+}
+async function reviewFlow(t, p){
+  if (p.busy) return; p.busy = true; refresh();
+  p.doc.visible = true; log(`${p.name} 拿「${t.name}」去主管室送審`, ST.review.c);
+  await p.go('MD'); p.faceT = Math.PI; await p.play('place', .9); p.doc.visible = false;
+  t.stage = 'review'; t.note = `${now()} 送審`; refresh();
+  say('magnify', `${p.name} 送審「${t.name}」。我先預審過：格式完整，可以核准。`, '預審');
+  await p.go('S'+p.idx); p.sitDown(); p.busy = false; refresh();
+}
+async function approveFlow(t, p){
+  if (p.busy) return; p.busy = true;
+  boss.act = 'talk'; setTimeout(() => boss.act = null, 1500);
+  t.stage = 'filing'; log(`Michael 核准 ${p.name}「${t.name}」`, ST.done.c); refresh();
+  await p.go('MD2'); p.faceT = Math.PI; await p.play('pick', .7); p.doc.visible = true;
+  await p.go('CB'); p.faceT = -Math.PI/2; await p.play('file', 1.2); p.doc.visible = false;
+  t.stage = 'closed'; t.today = true; t.note = `${now()} 結案歸檔`; closedWeek++;
+  log(`${p.name}「${t.name}」結案歸檔`, ST.done.c);
+  say(cnt('reviewOnly') ? 'thumbsup' : 'heart', cnt('reviewOnly') ? `${p.name} 結案了，本週第 ${closedWeek} 件。` : `審核清空了！${p.name} 結案，本週第 ${closedWeek} 件。`, '預審');
+  await p.go('S'+p.idx); p.faceT = 0; p.busy = false; refresh(); burst(p.pos.x, p.pos.z);
+  setTimeout(() => { t.today = false; p.sitDown(); refresh(); }, 6000);
+}
+async function rejectFlow(t, p){
+  boss.act = 'explain'; setTimeout(() => boss.act = null, 1500);
+  t.stage = 'rework'; t.note = '退回原因：請補上變更前後對照'; log(`Michael 退回 ${p.name}「${t.name}」`, ST.rework.c);
+  say('typing', `已把退回原因整理給 ${p.name}：請補上變更前後對照。`, '催辦草稿'); refresh();
+}
+async function helpFlow(t, p){
+  if (micai.anim) return;
+  say('jetpack', `我去看看 ${p.name} 卡在哪裡…`, '問答');
+  await micai.fly(new THREE.Vector3(p.pos.x+.9, 1.7, p.pos.z+.7));
+  say('magnify', `${p.name} 卡在「${t.name}」。我比對了料號主檔，14 筆裡有 11 筆找到相似料號，已整理成清單給 ${p.name} 確認。`, '問答');
+  log(`Micai 協助 ${p.name}：找到 11 筆相似料號`, ST.question.c);
+  await sleep(2600);
+  t.stage = 'working'; t.note = '依 Micai 建議比對中，剩 3 筆'; refresh(); log(`${p.name} 問題解除，回到執行中`, ST.working.c);
+  micai.setPose('thumbsup'); await sleep(900);
+  await micai.fly(micai.home); say('idle', '回到座位待命。有人卡住我會再過去。', '問答');
+}
+/* ========== 雙週會 ========== */
+const MEETST = p => ({c: '#0B6E99', b: p.talking ? '講' : '會'});
+let meetingOn = false;
+const whoName = w => w === 'boss' ? 'Michael' : w === 'micai' ? 'Micai' : P(w).name;
+async function meetingFlow(){
+  if (meetingOn || playing) return; meetingOn = true; closePerson(); setPicking(null);
+  $('#meetBtn').classList.add('on'); $('#meetBtn').textContent = '開會中…';
+  $('#views [data-c="meet"]').click(); chime();
+  say('wave', AG.real ? `雙週會要開始了！議程來自 monday 雙週會看板，待討論 ${AG.n} 件。請大家到會議區，我來投影、記錄重點。` : '雙週會要開始了，請大家到會議區。我來投影議程、記錄重點。', '雙週會');
+  log('雙週會開始，大家前往會議區', '#0B6E99');
+  const crew = [boss, ...people]; crew.forEach(p => p.fast = 2);   // 開會來回走路快 2 倍
+  micai.fly(new THREE.Vector3(...(([x, z]) => [x, 5.4, z])(mAt(2.5, -4.0))), 1.8).then(() => micai.setPose('hologram'));
+  await Promise.all(crew.map(async (p, i) => {
+    for (let n = 0; p.busy && n < 80; n++) await sleep(400);
+    p.busy = true; p.meet = true; renderTags(); await sleep(i*300);
+    await p.go('MC'+i); p.mode = 'sit'; p.faceT = MCHAIR[i].face; renderTags();
+  }));
+  AG = buildAgenda(); AGENDA = AG.list; MEET_NAME = '雙週會'; agendaIdx = 0; agendaShow(true); goView('meet');   // 右側議程面板出現後重新取景，人物不被擋
+  for (let i = 0; i < AGENDA.length; i++){
+    const a = AGENDA[i], sp = a.who === 'boss' ? boss : a.who === 'micai' ? null : P(a.who);
+    agendaIdx = i; drawAgenda();
+    if (sp){ sp.talking = true; micai.setPose('typing'); } else micai.setPose('hologram');
+    say(sp ? 'typing' : 'hologram', `<b>${i+1}. ${a.title}</b>（${whoName(a.who)}）<br>${a.note}`, '雙週會');
+    log(`雙週會 ${i+1}/${AGENDA.length}：${a.title}（${whoName(a.who)}）`, '#0B6E99'); renderTags();
+    await sleep(4200);
+    if (sp){ sp.talking = false; renderTags(); }
+  }
+  agendaIdx = AGENDA.length; drawAgenda(); chime();
+  say('thumbsup', `會議結束！後續分工：${AGENDA[AGENDA.length-1].note}。<br><small style="color:var(--sub)">會議紀錄正式版會寫進看板的子項目；原型不寫入 monday。</small>`, '雙週會');
+  log(`雙週會結束：${AGENDA[AGENDA.length-1].note}`, '#0B6E99');
+  await sleep(1800); agendaShow(false);
+  micai.fly(micai.home).then(() => say('idle', '回到座位待命。', '晨報'));
+  await Promise.all(crew.map(async (p, i) => {
+    p.meet = false; renderTags(); await sleep(i*250);
+    await p.go(p === boss ? 'BS' : 'S'+p.idx); p.fast = 1; p.sitDown(); p.busy = false; renderTags();
+  }));
+  meetingOn = false; $('#meetBtn').classList.remove('on'); $('#meetBtn').textContent = '雙週會示範'; refresh();
+}
+$('#meetBtn').onclick = meetingFlow;
+function startWork(t, p){ t.stage = 'working'; log(`${p.name} 開始執行「${t.name}」`, ST.working.c); refresh(); }
+
+/* ========== 個人抽屜 ========== */
+const STN = {assigned:['接任務',ST.assigned.c], working:['執行中',ST.working.c], issue:['問題回饋',ST.question.c], review:['送審中',ST.review.c], rework:['退回修正',ST.rework.c], paused:['暫緩',ST.paused.c], closed:['已結案',ST.done.c], filing:['歸檔中',ST.done.c]};
+const ACTS = {
+  assigned: [['開始執行', 'm', startWork]],
+  working:  [['送審', 'm', reviewFlow]],
+  issue:    [['請 Micai 協助', 'a', helpFlow]],
+  review:   [['核准結案', 'b', approveFlow], ['退回修正', 'b', rejectFlow]],
+  rework:   [['修正完成，重新送審', 'm', reviewFlow]],
+  paused:   [['恢復執行', 'm', startWork]]
+};
+function openPerson(id){
+  const p = P(id); if (!p) return; const st = stateOf(id), my = tasks.filter(t => t.who === id);
+  $('#drawer').innerHTML = `<button class="x" id="dx">×</button>
+    <h2><img class="av" src="${TEAM.img[p.id + '/' + st] || ''}" alt="">${p.name}</h2>
+    <div class="role">${p.role}・目前狀態：${ST[st].t}${p.busy ? '（走動中）' : ''}</div>
+    ${my.map(t => `<div class="row"><div class="h">${t.name}<span class="st" style="background:${STN[t.stage][1]}">${STN[t.stage][0]}</span></div>
+      <p>${t.note || '　'}</p>
+      <p>${['closed','filing'].includes(t.stage) ? '已完成' : t.due >= 0 ? `剩 ${t.due} 天` : (view === 'mgr' ? `<b style="color:var(--rework)">逾期 ${-t.due} 天</b>` : '請更新預計完成日')}</p>
+      <div class="acts">${(ACTS[t.stage] || []).filter(a => view === 'mgr' || a[1] !== 'b').map((a, i) => `<button class="${i ? '' : 'pri'}" data-t="${t.id}" data-a="${i}" ${p.busy ? 'disabled' : ''}>${a[0]}</button>`).join('')}</div></div>`).join('')}
+    <div class="note">按鈕是原型模擬：人物會走到白板、主管室或歸檔櫃完成動作。正式版第一階段只讀 monday，按鈕改成「在 monday 開啟」。<br>成員視角不顯示逾期天數，也沒有核准與退回。</div>`;
+  $('#drawer').querySelectorAll('[data-a]').forEach(b => b.onclick = () => { const t = T(+b.dataset.t); ACTS[t.stage][+b.dataset.a][2](t, p); closePerson(); });
+  $('#dx').onclick = closePerson; $('#mask').classList.add('show'); $('#drawer').classList.add('show');
+}
+function closePerson(){ $('#mask').classList.remove('show'); $('#drawer').classList.remove('show'); }
+$('#mask').onclick = closePerson;
+function pickPerson(id){
+  if (id === 'micai'){ say('wave', '我是 Micai，負責晨報、預審、催辦草稿和問答。同仁卡住時我會飛過去幫忙。', micai.job); return; }
+  if (id === 'boss'){ const n = cnt('reviewOnly'); say('magnify', n ? `Michael 桌上有 ${n} 件等你審核。點送審中的同仁可以核准或退回。` : '主管桌上沒有待審文件。', '預審'); return; }
+  if (picking){ const t = T(picking), p = P(id); if (t && p) assignFlow(t, p); return; }
+  const p = P(id); if (p && !p.busy && !p.act && p.mode !== 'walk') p.play('wave', 1.6);   // 點到的人揮手
+  openPerson(id);
+}
+tagWrap.addEventListener('click', e => { const el = e.target.closest('.tg'); if (el) pickPerson(el.dataset.id); });
+const ray = new THREE.Raycaster(), mv = new THREE.Vector2(); let downAt = null;
+renderer.domElement.addEventListener('pointerdown', e => downAt = [e.clientX, e.clientY]);
+renderer.domElement.addEventListener('pointerup', e => {
+  if (!downAt || Math.hypot(e.clientX-downAt[0], e.clientY-downAt[1]) > 5) return;
+  const r = renderer.domElement.getBoundingClientRect(); mv.set((e.clientX-r.left)/r.width*2-1, -(e.clientY-r.top)/r.height*2+1);
+  ray.setFromCamera(mv, camera);
+  const hit = ray.intersectObjects([...people.map(p => p.card), boss.card, micai.sprite, ...(TEAM.group.length ? [photo] : [])], false)[0];
+  if (hit && hit.object === photo) nextPhoto();
+  else if (hit) pickPerson(hit.object === micai.sprite ? 'micai' : hit.object.userData.pid);
+});
+
+/* ========== 視角 ========== */
+// 各區範圍（x0, x1, z0, z1, 高度）與觀看角度（水平、俯角）；距離依畫面長寬比自動算
+const VIEWS = {all: {box: [-14.2, 14.2, -9.2, 9.2, 3.4], ang: [.73, 1.0]}, work: {box: [-9.2, 5.8, -8.6, 4.4, 3.6], ang: [.55, .98]}, boss: {box: [7, 14.2, -9.2, -2, 3.6], ang: [.72, .95]},
+  meet: {pts: () => { const P = []; for (const c of MCHAIR) for (const l of [-1.05, 1.05]) for (const y of [0, 3.9]) P.push([c.x + ML[0]*l, y, c.z + ML[1]*l]);
+    const [fx, fz] = mAt(0, 2.2); P.push([fx, 0, fz]); const sp = meetScreen.position; P.push([sp.x, sp.y + 1.75, sp.z]); const [mx, mz] = mAt(2.5, -4.0); P.push([mx, 6.7, mz]); return P; }, ang: [.72, 1.0]}, ai: {box: [-14.2, -7.2, 1.2, 9.2, 3.6], ang: [.68, 1.05]}};
+let curView = 'all', manual = false;
+function fitPose(k){
+  const V = VIEWS[k], [az, pol] = V.ang, pts = [];
+  if (V.pts) for (const [x, y, z] of V.pts()) pts.push(new THREE.Vector3(x, y, z));
+  else { const [x0, x1, z0, z1, h] = V.box; for (const x of [x0, x1]) for (const z of [z0, z1]) for (const y of [0, h]) pts.push(new THREE.Vector3(x, y, z)); }
+  const tg = pts.reduce((a, p) => a.add(p), new THREE.Vector3()).divideScalar(pts.length); tg.y = .5;
+  // 右側議程面板顯示時，右邊留給面板
+  const ag = document.getElementById('agenda'), xr = .95 - (ag && !ag.hidden ? 2*(ag.offsetWidth + 24)/stage.clientWidth : 0), xc = (xr - .95)/2;
+  const dir = new THREE.Vector3(Math.sin(pol)*Math.sin(az), Math.cos(pol), Math.sin(pol)*Math.cos(az)), cam = camera.clone();
+  // 畫面上方留按鈕、下方留 Micai 對話框
+  const fits = d => { cam.position.copy(tg).addScaledVector(dir, d); cam.lookAt(tg); cam.updateMatrixWorld(); let x0 = 9, x1 = -9, y0 = 9, y1 = -9; for (const p of pts){ const v = p.clone().project(cam); if (v.z >= 1) return false; x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); } return x1 - x0 <= xr + .95 && y1 - y0 <= 1.5; };   // 只看寬高，之後再置中
+  let lo = 4, hi = 130; for (let i = 0; i < 28; i++){ const d = (lo + hi)/2; fits(d) ? hi = d : lo = d; }
+  // 讓區域置中在可用範圍（上下留白不同）
+  cam.position.copy(tg).addScaledVector(dir, hi); cam.lookAt(tg); cam.updateMatrixWorld();
+  let ymin = 9, ymax = -9, xmin = 9, xmax = -9; for (const p of pts){ const v = p.clone().project(cam); ymin = Math.min(ymin, v.y); ymax = Math.max(ymax, v.y); xmin = Math.min(xmin, v.x); xmax = Math.max(xmax, v.x); }
+  const th = hi * Math.tan(camera.fov*Math.PI/360), up = new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion), right = new THREE.Vector3(1, 0, 0).applyQuaternion(cam.quaternion);
+  tg.addScaledVector(up, ((ymin + ymax)/2 - .09) * th).addScaledVector(right, ((xmin + xmax)/2 - xc) * th * camera.aspect);
+  return [tg.clone().addScaledVector(dir, hi), tg];
+}
+function goView(k, anim = true){
+  curView = k; manual = false; document.querySelectorAll('#views button').forEach(x => x.classList.toggle('on', x.dataset.c === k));
+  const [p1, t1] = fitPose(k);
+  if (anim) camAnim = {p0: camera.position.clone(), t0: controls.target.clone(), p1, t1, k: 0}; else { camera.position.copy(p1); controls.target.copy(t1); }
+}
+controls.addEventListener('start', () => { manual = true; });
+new ResizeObserver(() => { if (!manual && !camAnim) goView(curView, false); }).observe(stage);   // 沒手動轉過時，視窗大小變了自動重算
+let camAnim = null;
+$('#views').onclick = e => { const b = e.target.closest('button'); if (!b) return; goView(b.dataset.c === 'fit' ? curView : b.dataset.c); };
+$('#sfxBtn').onclick = () => { sfxOn = !sfxOn; audio(); $('#sfxBtn').textContent = sfxOn ? '音效：開' : '音效：關'; $('#sfxBtn').classList.toggle('on', sfxOn); };
+$('#viewSeg').onclick = e => { const b = e.target.closest('button'); if (!b) return; view = b.dataset.v; document.querySelectorAll('#viewSeg button').forEach(x => x.classList.toggle('on', x === b)); document.body.classList.toggle('mgr', view === 'mgr'); renderTags(); };
+
+/* ========== 播放一天 ========== */
+function tick(add){ minutes += add; $('#clock').textContent = `12/09（三）${now()}`; }
+let playing = false;
+$('#playBtn').onclick = async () => {
+  if (playing || meetingOn) return; playing = true; $('#playBtn').classList.add('on'); $('#playBtn').textContent = '播放中…'; closePerson();
+  tick(15); startWork(T(3), P('m2')); say('typing', 'Ann 開始建 BOM，我把上一版 BOM 的欄位對照給 Ann。', '問答'); await sleep(2500);
+  tick(20); if (T(4).stage === 'issue') await helpFlow(T(4), P('m3')); await sleep(800);
+  tick(45); if (T(1).stage === 'working') reviewFlow(T(1), P('m1')); await sleep(1800);
+  tick(30); if (T(6).stage === 'review') approveFlow(T(6), P('m4')); await sleep(9000);
+  tick(90); if (T(7).stage === 'rework') await reviewFlow(T(7), P('m5')); await sleep(1200);
+  tick(40); if (!T(13)){ tasks.push({id:13, who:null, name:'ECR 附件命名規則', stage:'new', due:7, note:'雙週會提出'}); log('雙週會發起新任務「ECR 附件命名規則」', ST.assigned.c); refresh(); say('wave', '白板上有新任務「ECR 附件命名規則」，Ritana 剛結案、目前負載最輕，建議指派給 Ritana。', '問題分派'); } await sleep(2600);
+  while (P('m4').busy) await sleep(300); tick(20); if (T(13).stage === 'new') await assignFlow(T(13), P('m4')); await sleep(800);
+  tick(55); say('idle', '今天的示範結束。你可以點任何一位同仁，用按鈕讓同仁送審、結案，或指派白板上的任務。', '晨報');
+  playing = false; $('#playBtn').classList.remove('on'); $('#playBtn').textContent = '播放一天';
+};
+
+/* ========== 主迴圈 ========== */
+const clock = new THREE.Clock();
+function loop(){
+  const dt = Math.min(clock.getDelta(), .25), t = clock.elapsedTime;
+  if (camAnim){ camAnim.k = Math.min(1, camAnim.k + dt*1.4); const e = 1-Math.pow(1-camAnim.k, 3); camera.position.lerpVectors(camAnim.p0, camAnim.p1, e); controls.target.lerpVectors(camAnim.t0, camAnim.t1, e); if (camAnim.k >= 1) camAnim = null; }
+  controls.update();
+  BB.yaw = controls.getAzimuthalAngle(); BB.tilt = (Math.PI/2 - controls.getPolarAngle()) * .5;
+  for (const c of billboards){ c.parent.rotation.set(0, 0, 0); c.rotation.set(-BB.tilt, 0, 0); c.parent.rotation.y = BB.yaw; }
+  MCHAIR.forEach((c, i) => c.g.visible = ![boss, ...people].some(p => p.meet && p.mode === 'sit' && p.node === 'MC'+i && !p.talking));
+  people.forEach(p => p.update(dt)); boss.update(dt); micai.update(dt, t); updConfetti(dt);
+  renderer.render(scene, camera);
+  const top = p => { const b = Math.sin(BB.tilt)*p.h; return [p.tag, p.pos.x - Math.sin(BB.yaw)*b, Math.cos(BB.tilt)*p.h + .12, p.pos.z - Math.cos(BB.yaw)*b]; };
+  layoutTags([...people.map(top), top(boss), [micai.tag, micai.pos.x, micai.pos.y + 1.25, micai.pos.z]]);
+  requestAnimationFrame(loop);
+}
+resize(); refresh(); tick(0);
+{ const h = location.hash.slice(1); goView(VIEWS[h] ? h : 'all', false); }
+say('wave', '早安 Michael！今天有 1 位同事卡住（Sandy）、1 件退回修正、1 件送審等你看。Cheryl 剛結案，記得給個讚。', '晨報');
+log('Micai 已送出今日晨報', ST.idle.c, '08:30');
+log('Cheryl 結案「十一月文件稽核報告」', ST.done.c, '08:45');
+setTimeout(() => burst(P('m6').pos.x, P('m6').pos.z), 600);
+setTimeout(() => { T(8).today = false; refresh(); }, 9000);
+window.__ok = true; $('#loading').remove();
+/* ==================================================================
+   實際開會：主持模式（雙週會／週會）＋會議紀錄＋重點摘要＋待辦追蹤
+   - 由主持人按「上一項／下一項」推進，不會自己往下播。
+   - 紀錄與待辦存在這台電腦的瀏覽器（整併版與儀表板同一個網站，會共用）；尚未寫回 monday。
+   ================================================================== */
+const SCHED = {
+  biweekly: {name: '雙週會', first: '2026-12-10', every: 14, time: '16:00', dow: 4, rule: '每兩週週四 16:00（第 1 次 12/10）'},
+  weekly:   {name: '週會',   time: '08:30', dow: 2, rule: '每週二 08:30'}
+};
+const DOWN = '日一二三四五六', pad2 = n => String(n).padStart(2, '0');
+const ymd = d => `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`;
+const parseYmd = t => { const [y, m, d] = String(t).split('-').map(Number); return new Date(y, m-1, d); };
+const mdw = t => { if (!t) return '未定'; const d = parseYmd(t); return `${d.getMonth()+1}/${d.getDate()}（${DOWN[d.getDay()]}）`; };
+const hm = t => { const d = new Date(t); return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`; };
+const mmss = s => `${pad2(Math.floor(Math.abs(s)/60))}:${pad2(Math.floor(Math.abs(s)%60))}`;
+function nextMeeting(kind, from = new Date()){          // 今天或之後最近一次開會的日期
+  const S = SCHED[kind], d0 = new Date(from.getFullYear(), from.getMonth(), from.getDate());
+  if (kind === 'biweekly'){ const f = parseYmd(S.first); const n = Math.max(0, Math.ceil(Math.round((d0 - f)/864e5)/14)); const d = new Date(f); d.setDate(f.getDate() + n*14); return ymd(d); }
+  const d = new Date(d0); d.setDate(d.getDate() + ((S.dow - d.getDay() + 7) % 7)); return ymd(d);
+}
+const afterToday = kind => { const t = new Date(); t.setDate(t.getDate() + 1); return nextMeeting(kind, t); };   // 待辦預設期限＝下一次會議
+const meetingNo = (kind, date) => kind === 'biweekly' && nextMeeting(kind, parseYmd(date)) === date ? Math.round((parseYmd(date) - parseYmd(SCHED.biweekly.first))/864e5/14) + 1 : null;
+
+const store = {
+  get(k, d){ try { const v = JSON.parse(localStorage.getItem('cfoffice.' + k)); return v ?? d; } catch { return d; } },
+  set(k, v){ try { if (v === null) localStorage.removeItem('cfoffice.' + k); else localStorage.setItem('cfoffice.' + k, JSON.stringify(v)); } catch {} }
+};
+let ACTIONS = store.get('actions', []), MEETINGS = store.get('meetings', []), HM = store.get('live', null);
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const DASH = (() => { try { return window.parent !== window && window.parent.CFDASH ? window.parent.CFDASH : null; } catch { return null; } })();
+const TEAM_IDS = ['boss', 'm1', 'm2', 'm3', 'm4', 'm5', 'm6'];
+const NAMEOF = id => id === 'boss' ? 'Michael' : id === 'micai' ? 'Micai' : (MEMBERS.find(m => m.id === id) || {}).name || id || '';
+const labelOf = x => x.label || whoLabel(x);
+function saveAll(){ store.set('actions', ACTIONS); store.set('meetings', MEETINGS); store.set('live', HM); updateRecBadge(); }
+
+const ATYPE = {
+  qa:       {t: '問題 QA',   c: '#2F6FDE', min: 8},
+  share:    {t: '功能分享',  c: '#0B8A7A', min: 10},
+  train:    {t: '教育訓練',  c: '#7A4FD1', min: 15},
+  track:    {t: '待辦追蹤',  c: '#C27C00', min: 5},
+  progress: {t: '進度追蹤',  c: '#5A6B8C', min: 5},
+  person:   {t: '個人報告',  c: '#2C6E8F', min: 5},
+  close:    {t: '結論與分工', c: '#2E9E4F', min: 5}
+};
+const CONCL = {biweekly: ['可直接回覆', '排入改善', '待研究', '暫不調整', '已分享／已說明'], weekly: ['進度正常', '需要協助', '調整期限', '暫緩']};
+function typeOf(i){                                     // 看板「議程類型」欄（加了就用）；沒有時依問題類型推測
+  const a = i.agendaType || '', t = i.type || '';
+  if (/訓練|教學/.test(a)) return 'train'; if (/分享/.test(a)) return 'share'; if (/QA|問題/.test(a)) return 'qa';
+  if (/教育|訓練|教學/.test(t)) return 'train'; if (/分享|新功能/.test(t)) return 'share'; return 'qa';
+}
+const DEMO_BW = [
+  {kind: 'qa',    title: '報價單能否自動帶入客戶基本資料？', who: 'm2', unit: '業務三課', meta: [['提出單位', '業務三課'], ['問題類型', '欄位／表單'], ['初步評估', '可直接回覆']], reply: '可用連結欄位＋鏡像欄位帶出，不需新增系統。'},
+  {kind: 'share', title: '新功能分享：monday AI 欄位自動摘要', who: 'm1', meta: [['類型', '功能分享'], ['對象', '業務、PM']]},
+  {kind: 'train', title: '教育訓練：看板篩選與個人檢視設定', who: 'm3', meta: [['類型', '教育訓練'], ['時間', '約 15 分鐘']]}
+];
+const STAGE_T = {working: '執行中', paused: '暫緩', assigned: '未開始', issue: '卡住', review: '主管審核中', rework: '退回調整', closed: '已結案', filing: '歸檔中'};
+
+function bwAgenda(){
+  const B = window.BIWEEKLY, items = [{key: 'track', kind: 'track', title: '上次待辦追蹤', who: 'boss'}];
+  if (B && Array.isArray(B.items)){
+    let rot = 0;
+    B.items.filter(i => i.stage === '待討論').forEach(i => { const o = ownerOf(i.owner);
+      items.push({key: 'i' + i.id, kind: typeOf(i), title: i.name, who: o || SPEAKERS[rot++ % SPEAKERS.length], stand: !o, unit: i.unit,
+        url: i.url || (B.boardUrl ? `${B.boardUrl}/pulses/${i.id}` : ''), reply: i.reply,
+        meta: [['提出單位', i.unit], ['問題類型', i.type], ['初步評估', i.eval || '尚未評估'], ['預計完成', i.due], ['負責人', o ? '' : '未填（代報）']].filter(x => x[1])}); });
+    const tr = B.items.filter(i => i.stage !== '待討論');
+    if (tr.length) items.push({key: 'progress', kind: 'progress', title: `改善中與驗收 ${tr.length} 件`, who: 'boss',
+      list: tr.map(i => ({name: i.name, stage: i.stage, due: i.due, done: i.done, url: i.url || (B.boardUrl ? `${B.boardUrl}/pulses/${i.id}` : '')}))});
+  } else DEMO_BW.forEach((d, k) => items.push({key: 'demo' + k, ...d}));
+  items.push({key: 'close', kind: 'close', title: '結論與分工', who: 'micai'});
+  return {src: B ? (B.live ? `monday 雙週會看板（即時讀取 ${B.fetchedAt}）` : `monday 雙週會看板（快照 ${B.fetchedAt}）`) : '示範議程（沒有連 monday）', items};
+}
+function wkAgenda(){
+  let W = null; try { W = DASH && DASH.weekly ? DASH.weekly() : null; } catch {}
+  const items = [{key: 'track', kind: 'track', title: '上週待辦追蹤', who: 'boss'}];
+  if (W && W.owners.length){
+    W.owners.forEach(o => { const who = ownerOf(o.owner);
+      items.push({key: 'p:' + o.owner, kind: 'person', title: `${who ? NAMEOF(who) : o.name} 的進度`, who, label: who ? NAMEOF(who) : o.name, wk: o}); });
+  } else MEMBERS.forEach(m => {
+    const my = tasks.filter(t => t.who === m.id && t.stage !== 'new');
+    items.push({key: 'p:' + m.id, kind: 'person', title: `${m.name} 的進度`, who: m.id, wk: {name: m.name, stale: my.filter(t => !t.note).length, held: [], done: [],
+      report: my.map(t => ({id: 'demo' + t.id, name: t.name, status: STAGE_T[t.stage] || t.stage, dueText: t.due < 0 ? `逾期 ${-t.due} 天` : t.due === 0 ? '今天' : `${t.due} 天後到期`, overdue: Math.max(0, -t.due), keyPoints: t.note, kpFresh: !!t.note}))}});
+  });
+  items.push({key: 'close', kind: 'close', title: '決議與待辦', who: 'micai'});
+  return {src: W ? `儀表板週報資料（${W.demo ? '示範資料，' : ''}近 ${W.win} 天，${W.today}）` : '示範資料（在儀表板整併版裡開，會用週報分頁的真實資料）', items, wk: !!W};
+}
+
+/* ---------- 開會：集合、輪到誰、散會 ---------- */
+const crewAll = () => [boss, ...people];
+async function gather(){
+  const crew = crewAll(); crew.forEach(p => p.fast = 2);
+  micai.fly(new THREE.Vector3(...(([x, z]) => [x, 5.4, z])(mAt(2.5, -4.0))), 1.8).then(() => micai.setPose('typing'));
+  await Promise.all(crew.map(async (p, i) => {
+    for (let n = 0; p.busy && n < 80; n++) await sleep(400);
+    p.busy = true; p.meet = true; renderTags(); await sleep(i*200);
+    await p.go('MC'+i); p.mode = 'sit'; p.faceT = MCHAIR[i].face; p.fast = 1; renderTags();
+  }));
+}
+async function disperse(){
+  const crew = crewAll(); crew.forEach(p => { p.talking = false; p.fast = 2; });
+  micai.fly(micai.home).then(() => micai.setPose('idle'));
+  await Promise.all(crew.map(async (p, i) => { p.meet = false; renderTags(); await sleep(i*200); await p.go(p === boss ? 'BS' : 'S'+p.idx); p.fast = 1; p.sitDown(); p.busy = false; renderTags(); }));
+}
+function setSpeaker(){
+  crewAll().forEach(p => p.talking = false);
+  const it = HM && HM.items[HM.idx], sp = it && (it.who === 'boss' ? boss : P(it.who));
+  if (sp && sp.meet) sp.talking = true;
+  AGENDA = HM ? HM.items.map(x => ({title: x.title, who: x.who, stand: x.stand})) : AGENDA; agendaIdx = HM ? HM.idx : agendaIdx;
+  if (HM){ MEET_NAME = SCHED[HM.kind].name; redraw(meetTex); }
+  renderTags();
+}
+const recOf = it => HM.rec[it.key] || (HM.rec[it.key] = {concl: '', notes: '', secs: 0, rep: {}, wknote: {}});
+
+async function startHost(kind){
+  if (HM){ resumeHost(); return; }
+  if (meetingOn || playing) return;
+  const date = ymd(new Date()), A = kind === 'biweekly' ? bwAgenda() : wkAgenda();
+  HM = {id: uid(), kind, date, no: meetingNo(kind, date), startedAt: Date.now(), idx: 0, itemAt: Date.now(), extra: {}, src: A.src, items: A.items, rec: {}, attend: TEAM_IDS.slice(), guests: '', wk: !!A.wk};
+  saveAll(); log(`${SCHED[kind].name}開始（主持模式）`, '#0B6E99');
+  await enterRoom();
+}
+async function resumeHost(){ if (!HM || meetingOn) { renderHost(); return; } HM.itemAt = Date.now(); saveAll(); await enterRoom(); }
+async function enterRoom(){
+  meetingOn = true; closePerson(); setPicking(null); markHeader(); renderRemind();
+  MEET_NAME = SCHED[HM.kind].name; meetScreen.visible = true; renderHost(); goView('meet'); chime();
+  say('typing', `${SCHED[HM.kind].name}開始，大家到會議區。我負責記錄，結束後幫你整理會議紀錄與待辦。`, SCHED[HM.kind].name);
+  await gather(); setSpeaker(); sayItem();
+}
+function goItem(i){
+  if (!HM || i < 0 || i >= HM.items.length) return;
+  const cur = HM.items[HM.idx]; recOf(cur).secs += (Date.now() - HM.itemAt)/1000;
+  HM.idx = i; HM.itemAt = Date.now(); HM._ending = false; saveAll(); setSpeaker(); renderHost(); sayItem();
+}
+function sayItem(){
+  const it = HM && HM.items[HM.idx]; if (!it) return;
+  say(it.who && it.who !== 'micai' ? 'typing' : 'hologram', `<b>${HM.idx+1}. ${escH(it.title)}</b>（${escH(labelOf(it) || '—')}）<br>${escH(ATYPE[it.kind].t)}・建議 ${ATYPE[it.kind].min} 分鐘`, SCHED[HM.kind].name);
+}
+async function endHost(){
+  const cur = HM.items[HM.idx]; recOf(cur).secs += (Date.now() - HM.itemAt)/1000; wkLoad();
+  const R = {id: HM.id, kind: HM.kind, no: HM.no, date: HM.date, start: hm(HM.startedAt), end: hm(Date.now()), mins: Math.round((Date.now() - HM.startedAt)/60000),
+    attend: HM.attend.slice(), guests: HM.guests, src: HM.src,
+    items: HM.items.map(x => { const r = HM.rec[x.key] || {}; return {key: x.key, kind: x.kind, title: x.title, who: labelOf(x), meta: x.meta || [], concl: r.concl || '', notes: r.notes || '', secs: Math.round(r.secs || 0),
+      wk: x.wk ? x.wk.report.map(i => ({name: i.name, status: i.status, dueText: i.dueText, overdue: i.overdue, kpFresh: i.kpFresh, rep: wkRep(x, i.id), note: wkNote(x, i.id)})) : null}; }),
+    trackDone: ACTIONS.filter(a => a.doneIn === HM.id).map(a => a.id), aiSummary: ''};
+  MEETINGS.unshift(R); HM = null; saveAll(); markHeader();
+  $('#agenda').classList.remove('host'); $('#agenda').hidden = true; meetScreen.visible = false;
+  log(`${SCHED[R.kind].name}結束，已產生會議紀錄`, '#0B6E99'); chime();
+  say('thumbsup', `${SCHED[R.kind].name}結束！會議紀錄、重點摘要和待辦已整理好，可以複製貼到 Teams 或 Email。`, SCHED[R.kind].name, [{t: '看會議紀錄', f: () => openMinutes(R.id)}]);
+  openMinutes(R.id);
+  await disperse(); meetingOn = false; markHeader(); renderRemind(); goView(curView === 'meet' ? 'all' : curView);
+}
+
+/* ---------- 週會：已報告／會議備註（在整併版裡跟儀表板週報分頁共用） ---------- */
+let WKC = null;                                          // 儀表板週報的「已報告／備註」（每次重畫讀一次）
+const wkLoad = () => { WKC = null; if (DASH && HM && HM.wk) try { WKC = DASH.weekly(); } catch {} };
+const wkRep = (it, id) => WKC ? !!WKC.rep[id] : !!recOf(it).rep[id];
+const wkNote = (it, id) => WKC ? (WKC.note[id] || '') : (recOf(it).wknote[id] || '');
+
+/* ---------- 右側主持面板 ---------- */
+function curHtml(it){
+  const r = recOf(it), T = ATYPE[it.kind], k = HM.kind;
+  const head = `<div class="c-h"><span class="tp" style="background:${T.c}">${T.t}</span><h4>${escH(it.title)}</h4></div>
+    <div class="c-who">${it.who === 'micai' ? 'Micai 整理' : `報告：${escH(labelOf(it) || '—')}`}${it.url ? `　<a href="${escH(it.url)}" target="_blank" rel="noopener">在 monday 開啟 ↗</a>` : ''}</div>
+    ${(it.meta || []).length ? `<div class="c-meta">${it.meta.map(([a, b]) => `<span><i>${escH(a)}</i>${escH(b)}</span>`).join('')}</div>` : ''}
+    ${it.reply ? `<div class="c-reply"><i>系統團隊回覆</i>${escH(it.reply)}</div>` : ''}`;
+  let body = '';
+  if (it.kind === 'track'){
+    const open = ACTIONS.filter(a => a.kind === k && (!a.done || a.doneIn === HM.id));
+    body = open.length ? `<ul class="c-acts">${open.map(a => actRow(a, true)).join('')}</ul>` : `<div class="c-empty">沒有待追蹤的事項。${MEETINGS.some(m => m.kind === k) ? '' : '這是第一次使用主持模式，之後每次會議新增的待辦都會在這裡追蹤。'}</div>`;
+  } else if (it.kind === 'progress'){
+    body = `<ul class="c-prog">${it.list.map(i => `<li><b>${escH(i.name)}</b><span>${escH(i.stage)}${i.due ? `・預計 ${escH(i.due)}` : ''}${i.done ? `・完成 ${escH(i.done)}` : ''}</span>${i.url ? `<a href="${escH(i.url)}" target="_blank" rel="noopener">↗</a>` : ''}</li>`).join('')}</ul>`;
+  } else if (it.kind === 'person'){
+    const o = it.wk;
+    body = `<div class="c-sum">進行中 ${o.report.length} 項${o.stale ? `・<b class="warn">${o.stale} 項沒更新</b>` : '・都有更新'}${o.held.length ? `・暫緩／未啟案 ${o.held.length}` : ''}${o.done.length ? `・近期完成 ${o.done.length}` : ''}</div>
+      <ul class="c-wk">${o.report.map(i => `<li class="${wkRep(it, i.id) ? 'rep' : ''}"><label><input type="checkbox" data-h="rep" data-id="${escH(i.id)}" ${wkRep(it, i.id) ? 'checked' : ''}><b>${escH(i.name)}</b></label>
+        <div class="c-wk-m"><span>${escH(i.status)}</span><span class="${i.overdue > 0 ? 'bad' : ''}">${escH(i.dueText)}</span>${i.kpFresh ? '' : '<span class="warn">⚠ 沒更新，需追問</span>'}</div>
+        ${i.keyPoints ? `<div class="c-kp">${escH(i.keyPoints)}</div>` : ''}
+        <textarea class="h-in" rows="1" data-h="wknote" data-id="${escH(i.id)}" placeholder="會議備註">${escH(wkNote(it, i.id))}</textarea></li>`).join('') || '<li class="c-empty">沒有進行中的項目。</li>'}</ul>
+      ${o.held.length ? `<div class="c-held"><b>暫緩／未啟案（需決議是否續做）</b>${o.held.map(i => `<div>・${escH(i.name)}（${escH(i.status)}）</div>`).join('')}</div>` : ''}
+      ${o.done.length ? `<div class="c-held"><b>近期完成</b>${o.done.map(i => `<div>・${escH(i.name)}</div>`).join('')}</div>` : ''}
+      ${HM.wk ? '<div class="c-tip">「已報告」與備註會同步到儀表板「週會週報」分頁。</div>' : ''}`;
+  } else if (it.kind === 'close'){
+    const S = autoSummary(liveRecord());
+    body = `<div class="c-sum2">${S.map(l => `<div>・${escH(l)}</div>`).join('')}</div>`;
+  }
+  const mine = ACTIONS.filter(a => a.meetingId === HM.id && a.itemKey === it.key);
+  const concl = ['qa', 'share', 'train', 'progress', 'person'].includes(it.kind) ? `<div class="c-lbl">結論</div><div class="c-concl">${CONCL[k].map(c => `<button class="ch ${r.concl === c ? 'on' : ''}" data-h="concl" data-v="${c}">${c}</button>`).join('')}</div>` : '';
+  const owners = [...TEAM_IDS.map(NAMEOF), ...(it.unit ? [it.unit] : [])];
+  return `${head}${body}${concl}
+    <div class="c-lbl">${it.kind === 'close' ? '其他決議' : '討論重點'}</div>
+    <textarea class="h-in" rows="3" data-h="notes" placeholder="${it.kind === 'track' ? '追蹤情形、延期原因' : '討論重點、決議內容'}">${escH(r.notes)}</textarea>
+    <div class="c-lbl">待辦事項 ${mine.length ? mine.length + ' 項' : ''}</div>
+    ${mine.length ? `<ul class="c-acts">${mine.map(a => actRow(a, false)).join('')}</ul>` : ''}
+    <div class="c-add"><input class="h-in" id="aText" placeholder="要做什麼（按 Enter 加入）"><div><input class="h-in" id="aOwner" list="ownerList" placeholder="負責人"><input class="h-in" type="date" id="aDue" value="${afterToday(k)}"><button class="hb pri" data-h="addAct">加入</button></div>
+    <datalist id="ownerList">${owners.map(n => `<option value="${escH(n)}">`).join('')}</datalist></div>`;
+}
+function actRow(a, track){
+  const late = !a.done && a.due && a.due < ymd(new Date());
+  return `<li class="${a.done ? 'done' : ''}">${track ? `<input type="checkbox" data-h="actDone" data-id="${a.id}" ${a.done ? 'checked' : ''}>` : ''}<span class="a-t">${escH(a.text)}</span>
+    <span class="a-m">${escH(a.owner || '未指定')}・<span class="${late ? 'bad' : ''}">${mdw(a.due)}${late ? ' 逾期' : ''}</span>${track ? `・${escH(a.from)}` : ''}</span>${track ? '' : `<button class="x" data-h="delAct" data-id="${a.id}" title="刪除">×</button>`}</li>`;
+}
+function renderHost(){
+  const el = $('#agenda');
+  if (!HM){ el.classList.remove('host'); return; }
+  el.classList.add('host'); el.hidden = false; wkLoad();
+  const it = HM.items[HM.idx], S = SCHED[HM.kind], last = HM.idx === HM.items.length - 1;
+  el.innerHTML = `<div class="h-top">
+      <div class="src">${S.name}${HM.no ? `・第 ${HM.no} 次` : ''}・${mdw(HM.date)} ${hm(HM.startedAt)} 開始</div>
+      <div class="h-row"><b>議程 ${HM.idx+1} / ${HM.items.length}</b><span class="timer" id="hTimer"></span><button class="hb" data-h="more" title="這一項多給 2 分鐘">+2 分</button></div>
+      <div class="h-ctl"><button class="hb" data-h="prev" ${HM.idx ? '' : 'disabled'}>← 上一項</button>${last ? '' : '<button class="hb pri" data-h="next">下一項 →</button>'}<button class="hb ${last ? 'pri' : 'end'}" data-h="end">${HM._ending ? '再按一次，結束並產生紀錄' : '結束會議'}</button></div>
+    </div>
+    <ol class="h-list">${HM.items.map((x, i) => { const r = HM.rec[x.key] || {}; return `<li data-h="go" data-i="${i}" class="${i === HM.idx ? 'on' : ''}"><span class="n">${i < HM.idx || r.concl ? '✓' : i+1}</span><span class="tp" style="background:${ATYPE[x.kind].c}">${ATYPE[x.kind].t}</span><span class="tt">${escH(x.title)}</span><span class="w">${escH(r.concl || labelOf(x) || '')}</span></li>`; }).join('')}</ol>
+    <section class="h-cur">${curHtml(it)}</section>
+    <details class="h-att"><summary>出席 ${HM.attend.length} 人${HM.guests ? '＋來賓' : ''}・資料：${escH(HM.src)}</summary>
+      <div>${TEAM_IDS.map(id => `<label><input type="checkbox" data-h="att" value="${id}" ${HM.attend.includes(id) ? 'checked' : ''}>${NAMEOF(id)}</label>`).join('')}</div>
+      <input class="h-in" data-h="guests" placeholder="${HM.kind === 'biweekly' ? '來賓（業務、PM），例：業務三課 2 位、PM 1 位' : '其他出席'}" value="${escH(HM.guests)}"></details>`;
+  tickTimer();
+}
+function tickTimer(){
+  const t = $('#hTimer'); if (!t || !HM) return;
+  const it = HM.items[HM.idx], left = ATYPE[it.kind].min*60 + (HM.extra[it.key] || 0) - (Date.now() - HM.itemAt)/1000;
+  t.textContent = `${left >= 0 ? '本項剩' : '本項超時'} ${mmss(left)}・全程 ${Math.floor((Date.now() - HM.startedAt)/60000)} 分`;
+  t.className = 'timer' + (left < 0 ? ' over' : left < 60 ? ' near' : '');
+}
+setInterval(tickTimer, 1000);
+function addAction(){
+  const it = HM.items[HM.idx], text = $('#aText').value.trim(); if (!text) { $('#aText').focus(); return; }
+  ACTIONS.push({id: uid(), kind: HM.kind, meetingId: HM.id, itemKey: it.key, from: `${SCHED[HM.kind].name} ${mdw(HM.date)}・${it.title}`, text, owner: $('#aOwner').value.trim(), due: $('#aDue').value, done: false, created: HM.date});
+  saveAll(); renderHost(); const a = $('#aText'); if (a) a.focus();
+}
+$('#agenda').addEventListener('click', e => {
+  const b = e.target.closest('[data-h]'); if (!b || !HM) return; const h = b.dataset.h;
+  if (h === 'next') goItem(HM.idx + 1);
+  else if (h === 'prev') goItem(HM.idx - 1);
+  else if (h === 'go') goItem(+b.dataset.i);
+  else if (h === 'more'){ const k = HM.items[HM.idx].key; HM.extra[k] = (HM.extra[k] || 0) + 120; saveAll(); tickTimer(); }
+  else if (h === 'end'){ if (HM._ending) endHost(); else { HM._ending = true; renderHost(); setTimeout(() => { if (HM && HM._ending){ HM._ending = false; renderHost(); } }, 4000); } }
+  else if (h === 'concl'){ const r = recOf(HM.items[HM.idx]); r.concl = r.concl === b.dataset.v ? '' : b.dataset.v; saveAll(); renderHost(); }
+  else if (h === 'addAct') addAction();
+  else if (h === 'delAct'){ ACTIONS = ACTIONS.filter(a => a.id !== b.dataset.id); saveAll(); renderHost(); }
+});
+$('#agenda').addEventListener('change', e => {
+  const t = e.target, h = t.dataset && t.dataset.h; if (!h || !HM) return;
+  const it = HM.items[HM.idx];
+  if (h === 'att'){ HM.attend = [...$('#agenda').querySelectorAll('[data-h="att"]:checked')].map(x => x.value); saveAll(); }
+  else if (h === 'rep'){ if (WKC){ DASH.setRep(t.dataset.id, t.checked); if (t.checked) WKC.rep[t.dataset.id] = 1; else delete WKC.rep[t.dataset.id]; } else { if (t.checked) recOf(it).rep[t.dataset.id] = 1; else delete recOf(it).rep[t.dataset.id]; saveAll(); } t.closest('li').classList.toggle('rep', t.checked); }
+  else if (h === 'actDone'){ const a = ACTIONS.find(x => x.id === t.dataset.id); if (a){ a.done = t.checked; a.doneAt = t.checked ? ymd(new Date()) : ''; a.doneIn = t.checked ? HM.id : ''; saveAll(); renderHost(); } }
+});
+$('#agenda').addEventListener('input', e => {
+  const t = e.target, h = t.dataset && t.dataset.h; if (!h || !HM) return;
+  const it = HM.items[HM.idx];
+  if (h === 'notes'){ recOf(it).notes = t.value; saveAll(); }
+  else if (h === 'guests'){ HM.guests = t.value; saveAll(); }
+  else if (h === 'wknote'){ if (WKC){ DASH.setNote(t.dataset.id, t.value); WKC.note[t.dataset.id] = t.value; } else { recOf(it).wknote[t.dataset.id] = t.value; saveAll(); } }
+  if (t.tagName === 'TEXTAREA'){ t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; }
+});
+$('#agenda').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'aText'){ e.preventDefault(); addAction(); } });
+
+/* ---------- 會議紀錄與重點摘要 ---------- */
+function liveRecord(){
+  return {kind: HM.kind, id: HM.id, mins: Math.round((Date.now() - HM.startedAt)/60000), trackDone: ACTIONS.filter(a => a.doneIn === HM.id).map(a => a.id),
+    items: HM.items.map(x => { const r = HM.rec[x.key] || {}; return {key: x.key, kind: x.kind, title: x.title, who: labelOf(x), concl: r.concl || ''}; })};
+}
+function autoSummary(R){
+  const L = [], topics = R.items.filter(x => !['track', 'close'].includes(x.kind));
+  const types = {}; topics.forEach(x => types[ATYPE[x.kind].t] = (types[ATYPE[x.kind].t] || 0) + 1);
+  L.push(`${R.kind === 'weekly' ? '報告' : '議題'} ${topics.length} 項（${Object.entries(types).map(([a, b]) => `${a} ${b}`).join('、') || '無'}），會議 ${R.mins} 分鐘`);
+  const cs = {}; topics.forEach(x => { if (x.concl) cs[x.concl] = (cs[x.concl] || 0) + 1; });
+  const noC = topics.filter(x => !x.concl).length;
+  if (Object.keys(cs).length || noC) L.push(`結論：${Object.entries(cs).map(([a, b]) => `${a} ${b}`).join('、')}${noC ? `${Object.keys(cs).length ? '；' : ''}未記錄結論 ${noC} 項` : ''}`);
+  const help = topics.filter(x => x.concl === '需要協助').map(x => x.who); if (help.length) L.push(`需要協助：${help.join('、')}`);
+  const mine = ACTIONS.filter(a => a.meetingId === R.id), dues = mine.map(a => a.due).filter(Boolean).sort();
+  L.push(`新增待辦 ${mine.length} 項${dues.length ? `，最早期限 ${mdw(dues[0])}` : ''}`);
+  const prev = ACTIONS.filter(a => a.kind === R.kind && a.meetingId !== R.id && (!a.done || R.trackDone.includes(a.id)));
+  if (prev.length){ const late = prev.filter(a => !a.done && a.due && a.due < ymd(new Date())).length; L.push(`上次待辦 ${prev.filter(a => a.done).length} / ${prev.length} 完成${late ? `，仍有 ${late} 項逾期` : ''}`); }
+  return L;
+}
+function minutesText(R){
+  const S = SCHED[R.kind], L = [], mine = ACTIONS.filter(a => a.meetingId === R.id);
+  L.push(`研發文管課 ${S.name}${R.no ? `（第 ${R.no} 次）` : ''} 會議紀錄`);
+  L.push(`日期：${mdw(R.date)} ${R.start}–${R.end}（${R.mins} 分鐘）　主持：Michael`);
+  L.push(`出席：${R.attend.map(NAMEOF).join('、')}${R.guests ? `；來賓：${R.guests}` : ''}`);
+  L.push(`議程資料：${R.src}`, '', '一、重點摘要');
+  autoSummary(R).forEach(l => L.push(`・${l}`));
+  if (R.aiSummary) L.push('', '（AI 重點摘要）', R.aiSummary.trim());
+  L.push('', R.kind === 'weekly' ? '二、報告紀錄' : '二、議題紀錄');
+  let n = 0;
+  R.items.forEach(x => {
+    if (x.kind === 'close'){ if (x.notes) L.push('', `【其他決議】${x.notes}`); return; }
+    if (x.kind === 'track'){ if (x.notes) L.push('', `【待辦追蹤】${x.notes}`); return; }
+    n++; L.push('', `${n}. ${x.title}〔${ATYPE[x.kind].t}${x.meta.filter(m => ['提出單位', '初步評估'].includes(m[0])).map(m => '｜' + m[1]).join('')}〕`);
+    if (x.who) L.push(`   報告：${x.who}`);
+    if (x.concl) L.push(`   結論：${x.concl}`);
+    if (x.notes) L.push(`   重點：${x.notes.replace(/\n+/g, '\n         ')}`);
+    (x.wk || []).forEach(w => L.push(`   - ${w.name}｜${w.status}｜${w.dueText}${w.kpFresh ? '' : '｜沒更新'}${w.rep ? '｜已報告' : ''}${w.note ? `｜備註：${w.note}` : ''}`));
+    ACTIONS.filter(a => a.meetingId === R.id && a.itemKey === x.key).forEach(a => L.push(`   ☐ ${a.text}（${a.owner || '未指定'}，${mdw(a.due)}）`));
+  });
+  L.push('', `三、待辦事項（${mine.length} 項）`);
+  mine.forEach((a, i) => L.push(`${i+1}. ${a.text}｜負責人：${a.owner || '未指定'}｜期限：${mdw(a.due)}`));
+  if (!mine.length) L.push('（無）');
+  const prev = ACTIONS.filter(a => a.kind === R.kind && a.meetingId !== R.id && (!a.done || R.trackDone.includes(a.id)));
+  if (prev.length){ L.push('', '四、先前待辦追蹤'); prev.forEach(a => L.push(`${a.done ? '☑' : '☐'} ${a.text}｜${a.owner || '未指定'}｜${mdw(a.due)}${!a.done && a.due < ymd(new Date()) ? '｜逾期' : ''}`)); }
+  L.push('', '※ 本紀錄存在這台電腦的瀏覽器，尚未寫入 monday。');
+  return L.join('\n');
+}
+async function copyTxt(t, btn){
+  try { await navigator.clipboard.writeText(t); }
+  catch { const x = document.createElement('textarea'); x.value = t; x.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(x); x.select(); document.execCommand('copy'); x.remove(); }
+  if (btn){ const o = btn.textContent; btn.textContent = '已複製'; setTimeout(() => btn.textContent = o, 1500); }
+}
+function modal(html){ $('#mBox').innerHTML = html; $('#mWrap').hidden = false; }
+$('#mWrap').addEventListener('click', e => { if (e.target.id === 'mWrap' || e.target.closest('[data-m="close"]')) $('#mWrap').hidden = true; });
+function openMinutes(id){
+  const R = MEETINGS.find(m => m.id === id); if (!R) return;
+  const ai = DASH && DASH.aiReady && DASH.aiReady();
+  modal(`<div class="m-h"><b>${SCHED[R.kind].name}${R.no ? `（第 ${R.no} 次）` : ''}會議紀錄・${mdw(R.date)}</b><span class="sp"></span>
+    <button class="hb pri" data-m="copy">複製紀錄</button><button class="hb" data-m="ai" ${ai ? '' : 'disabled title="AI 摘要要在儀表板整併版裡開，並在設定綁定 AI"'}>AI 重點摘要</button><button class="hb" data-m="dl">下載文字檔</button><button class="hb" data-m="back">回到列表</button><button class="hb" data-m="close">關閉</button></div>
+    <div class="m-ai" id="mAi">${ai ? '' : '提示：在儀表板整併版裡開、並在儀表板「設定」綁定 AI，就能一鍵產生 AI 重點摘要。下方「重點摘要」是依結論與待辦自動統計的。'}</div>
+    <pre class="m-txt" id="mTxt">${escH(minutesText(R))}</pre>`);
+  const box = $('#mBox');
+  box.querySelector('[data-m="copy"]').onclick = e => copyTxt(minutesText(R), e.target);
+  box.querySelector('[data-m="back"]').onclick = () => openRecords('meet');
+  box.querySelector('[data-m="dl"]').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([minutesText(R)], {type: 'text/plain;charset=utf-8'})); a.download = `${SCHED[R.kind].name}會議紀錄_${R.date}.txt`; document.body.appendChild(a); a.click(); a.remove(); };
+  box.querySelector('[data-m="ai"]').onclick = async e => {
+    e.target.disabled = true; $('#mAi').textContent = 'AI 整理中…（約 10–30 秒）';
+    try {
+      R.aiSummary = await DASH.ai(`以下是研發文管課${SCHED[R.kind].name}的會議紀錄。請用繁體中文整理：1) 3–5 點重點摘要；2) 決議事項；3) 待辦（負責人、期限）；4) 需要主管注意的風險或延誤。只根據紀錄內容，不要推測。\n\n${minutesText({...R, aiSummary: ''})}`);
+      saveAll(); $('#mTxt').textContent = minutesText(R); $('#mAi').textContent = '已加入 AI 重點摘要（在「一、重點摘要」下面）。';
+    } catch (err){ $('#mAi').textContent = 'AI 摘要失敗：' + err.message; }
+    e.target.disabled = false;
+  };
+}
+
+/* ---------- 會議紀錄面板：待辦追蹤／歷次會議／會議時間 ---------- */
+let recTab = 'act', recKind = '';
+function openRecords(tab){
+  if (tab) recTab = tab;
+  const today = ymd(new Date()), list = ACTIONS.filter(a => !recKind || a.kind === recKind).sort((a, b) => (a.due || '9') < (b.due || '9') ? -1 : 1);
+  const open = list.filter(a => !a.done), done = list.filter(a => a.done), late = open.filter(a => a.due && a.due < today).length;
+  const row = a => `<tr class="${a.done ? 'done' : ''}"><td><input type="checkbox" data-r="done" data-id="${a.id}" ${a.done ? 'checked' : ''}></td><td>${escH(a.text)}<div class="r-from">${escH(a.from)}</div></td><td><input class="h-in" data-r="owner" data-id="${a.id}" value="${escH(a.owner)}" list="ownerAll"></td>
+    <td><input class="h-in" type="date" data-r="due" data-id="${a.id}" value="${escH(a.due || '')}">${!a.done && a.due && a.due < today ? '<div class="bad">逾期</div>' : ''}</td><td><button class="x" data-r="del" data-id="${a.id}" title="刪除">×</button></td></tr>`;
+  const tabs = `<div class="r-tabs">${[['act', `待辦追蹤 ${open.length}`], ['meet', `歷次會議 ${MEETINGS.length}`], ['when', '會議時間']].map(([k, t]) => `<button class="ch ${recTab === k ? 'on' : ''}" data-r="tab" data-v="${k}">${t}</button>`).join('')}</div>`;
+  let body = '';
+  if (recTab === 'act'){
+    body = `<div class="r-bar"><select class="h-in" data-r="kind"><option value="">全部會議</option><option value="biweekly" ${recKind === 'biweekly' ? 'selected' : ''}>雙週會</option><option value="weekly" ${recKind === 'weekly' ? 'selected' : ''}>週會</option></select>
+      <span>未完成 ${open.length} 項${late ? `，<b class="bad">逾期 ${late} 項</b>` : ''}</span><span class="sp"></span><button class="hb" data-r="copyAct">複製待辦清單</button></div>
+      ${open.length ? `<table class="r-tb"><thead><tr><th></th><th>待辦</th><th>負責人</th><th>期限</th><th></th></tr></thead><tbody>${open.map(row).join('')}</tbody></table>` : '<div class="c-empty">沒有未完成的待辦。開會時在議題下方「待辦事項」新增，就會出現在這裡追蹤。</div>'}
+      ${done.length ? `<details><summary>已完成 ${done.length} 項</summary><table class="r-tb"><tbody>${done.map(row).join('')}</tbody></table></details>` : ''}
+      <datalist id="ownerAll">${TEAM_IDS.map(id => `<option value="${NAMEOF(id)}">`).join('')}</datalist>`;
+  } else if (recTab === 'meet'){
+    body = MEETINGS.length ? `<ul class="r-meet">${MEETINGS.map(m => `<li data-r="open" data-id="${m.id}"><b>${mdw(m.date)} ${SCHED[m.kind].name}${m.no ? `（第 ${m.no} 次）` : ''}</b><span>${m.start}–${m.end}・議題 ${m.items.filter(x => !['track', 'close'].includes(x.kind)).length} 項・待辦 ${ACTIONS.filter(a => a.meetingId === m.id).length} 項</span><span class="sp"></span><span class="lk">看紀錄 →</span></li>`).join('')}</ul>`
+      : '<div class="c-empty">還沒有會議紀錄。按上方「雙週會」或「週會」開始主持，結束時會自動產生紀錄。</div>';
+  } else {
+    body = `<ul class="r-when">${['biweekly', 'weekly'].map(k => { const d = nextMeeting(k); return `<li><b>${SCHED[k].name}</b><span>${SCHED[k].rule}</span><span>下次：${mdw(d)} ${SCHED[k].time}${meetingNo(k, d) ? `（第 ${meetingNo(k, d)} 次）` : ''}</span></li>`; }).join('')}</ul>
+      <div class="c-tip">開會當天打開辦公室，右上角會提醒並可直接開始。</div>`;
+  }
+  modal(`<div class="m-h"><b>會議紀錄與待辦追蹤</b><span class="sp"></span><button class="hb" data-m="close">關閉</button></div>${tabs}<div class="r-body">${body}</div>
+    <div class="c-tip">紀錄存在這台電腦的瀏覽器${DASH ? '（整併版與儀表板共用）' : ''}，換電腦或清除瀏覽器資料就會不見；12/30 報告後再做寫回 monday。</div>`);
+}
+$('#mBox').addEventListener('click', e => {
+  const b = e.target.closest('[data-r]'); if (!b) return; const r = b.dataset.r;
+  if (r === 'tab') openRecords(b.dataset.v);
+  else if (r === 'open') openMinutes(b.dataset.id);
+  else if (r === 'del'){ if (b.dataset.sure){ ACTIONS = ACTIONS.filter(a => a.id !== b.dataset.id); saveAll(); openRecords(); } else { b.dataset.sure = 1; b.textContent = '確定刪除？'; } }
+  else if (r === 'copyAct'){ const today = ymd(new Date()); copyTxt(ACTIONS.filter(a => !a.done && (!recKind || a.kind === recKind)).map((a, i) => `${i+1}. ${a.text}｜${a.owner || '未指定'}｜${mdw(a.due)}${a.due && a.due < today ? '｜逾期' : ''}｜${a.from}`).join('\n') || '（沒有未完成的待辦）', b); }
+});
+$('#mBox').addEventListener('change', e => {
+  const t = e.target, r = t.dataset && t.dataset.r; if (!r) return;
+  if (r === 'kind'){ recKind = t.value; openRecords(); return; }
+  const a = ACTIONS.find(x => x.id === t.dataset.id); if (!a) return;
+  if (r === 'done'){ a.done = t.checked; a.doneAt = t.checked ? ymd(new Date()) : ''; saveAll(); openRecords(); }
+  else if (r === 'owner'){ a.owner = t.value.trim(); saveAll(); }
+  else if (r === 'due'){ a.due = t.value; saveAll(); openRecords(); }
+});
+
+/* ---------- 標題列按鈕、提醒 ---------- */
+function updateRecBadge(){
+  const b = $('#recBdg'); if (!b) return; const today = ymd(new Date());
+  const open = ACTIONS.filter(a => !a.done), late = open.filter(a => a.due && a.due < today).length;
+  b.hidden = !open.length; b.textContent = late ? `${late} 逾期` : open.length; b.classList.toggle('late', !!late);
+}
+function markHeader(){
+  const k = HM && HM.kind;
+  $('#bwBtn').classList.toggle('on', k === 'biweekly'); $('#wkBtn').classList.toggle('on', k === 'weekly');
+  $('#bwBtn').textContent = k === 'biweekly' ? '雙週會進行中' : '雙週會'; $('#wkBtn').textContent = k === 'weekly' ? '週會進行中' : '週會';
+  $('#demoBtn').disabled = !!HM;
+}
+function renderRemind(){
+  const el = $('#remind'), now = new Date(), today = ymd(now), h = now.getHours() + now.getMinutes()/60;
+  let html = '';
+  if (HM && !meetingOn) html = `<b>${SCHED[HM.kind].name}尚未結束</b>（${mdw(HM.date)} ${hm(HM.startedAt)} 開始）<button class="hb pri" data-go="resume">回到會議</button>`;
+  else if (!HM){
+    if (nextMeeting('biweekly') === today && h < 18) html = `今天 <b>16:00 雙週會</b>${meetingNo('biweekly', today) ? `（第 ${meetingNo('biweekly', today)} 次）` : ''}<button class="hb pri" data-go="biweekly">開始雙週會</button>`;
+    else if (nextMeeting('weekly') === today && h < 12) html = `今天 <b>08:30 週會</b><button class="hb pri" data-go="weekly">開始週會</button>`;
+  }
+  el.innerHTML = html; el.hidden = !html || meetingOn;
+}
+$('#remind').addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (!b) return; if (b.dataset.go === 'resume') resumeHost(); else startHost(b.dataset.go); });
+$('#bwBtn').onclick = () => HM ? (HM.kind === 'biweekly' ? resumeHost() : renderHost()) : startHost('biweekly');
+$('#wkBtn').onclick = () => HM ? (HM.kind === 'weekly' ? resumeHost() : renderHost()) : startHost('weekly');
+$('#recBtn').onclick = () => openRecords();
+$('#demoBtn').onclick = e => { e.stopPropagation(); $('#demoMenu').hidden = !$('#demoMenu').hidden; };
+document.addEventListener('click', e => { if (!e.target.closest('.demo')) $('#demoMenu').hidden = true; });
+$('#demoMenu').addEventListener('click', () => { $('#demoMenu').hidden = true; });
+setInterval(renderRemind, 60000);
+updateRecBadge(); markHeader(); renderRemind();
+
+loop();
+</script>
+</body>
+</html>
