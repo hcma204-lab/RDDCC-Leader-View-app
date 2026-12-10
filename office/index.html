@@ -165,6 +165,8 @@ body.mgr .mgr-only{display:inline-block}
 .r-meet,.r-when{list-style:none;margin:0;padding:0}
 .r-meet li,.r-when li{display:flex;gap:12px;align-items:center;padding:10px 8px;border-bottom:1px solid #24365A;font-size:14px}
 .r-meet li{cursor:pointer}.r-meet li:hover{background:#1E2E50}
+.r-meet .x{border:0;background:none;color:#9FB0C8;font-size:18px;cursor:pointer;padding:0 4px;font-family:inherit}
+.r-meet .x.ask{font-size:13px;color:#FFB59E;border:1px solid #E0613A;border-radius:7px;padding:3px 8px}
 .r-meet span,.r-when span{color:#C9D6E8;font-size:13px}.r-meet .lk{color:#7FD3E0}
 .mbox details summary{cursor:pointer;margin:10px 0 6px;color:#C9D6E8;font-size:13.5px}
 .legend{position:absolute;right:14px;bottom:14px;display:grid;grid-template-columns:repeat(4,auto);gap:6px;background:#FCFDFEE6;border:1px solid var(--line);border-radius:10px;padding:8px 10px}
@@ -1361,16 +1363,26 @@ async function copyTxt(t, btn){
 }
 function modal(html){ $('#mBox').innerHTML = html; $('#mWrap').hidden = false; }
 $('#mWrap').addEventListener('click', e => { if (e.target.id === 'mWrap' || e.target.closest('[data-m="close"]')) $('#mWrap').hidden = true; });
+function delMeeting(id){
+  const R = MEETINGS.find(m => m.id === id); if (!R) return;
+  const n = ACTIONS.filter(a => a.meetingId === id).length;
+  MEETINGS = MEETINGS.filter(m => m.id !== id); ACTIONS = ACTIONS.filter(a => a.meetingId !== id); saveAll();
+  log(`已刪除 ${mdw(R.date)} ${SCHED[R.kind].name}紀錄${n ? `（含待辦 ${n} 項）` : ''}`, '#9FB0C8');
+}
+const delAsk = id => { const n = ACTIONS.filter(a => a.meetingId === id).length; return `再按一次刪除${n ? `（含這次新增的待辦 ${n} 項）` : ''}`; };
 function openMinutes(id){
   const R = MEETINGS.find(m => m.id === id); if (!R) return;
   const ai = DASH && DASH.aiReady && DASH.aiReady();
   modal(`<div class="m-h"><b>${SCHED[R.kind].name}${R.no ? `（第 ${R.no} 次）` : ''}會議紀錄・${mdw(R.date)}</b><span class="sp"></span>
-    <button class="hb pri" data-m="copy">複製紀錄</button><button class="hb" data-m="ai" ${ai ? '' : 'disabled title="AI 摘要要在儀表板整併版裡開，並在設定綁定 AI"'}>AI 重點摘要</button><button class="hb" data-m="dl">下載文字檔</button><button class="hb" data-m="back">回到列表</button><button class="hb" data-m="close">關閉</button></div>
+    <button class="hb pri" data-m="copy">複製紀錄</button><button class="hb" data-m="ai" ${ai ? '' : 'disabled title="AI 摘要要在儀表板整併版裡開，並在設定綁定 AI"'}>AI 重點摘要</button><button class="hb" data-m="dl">下載文字檔</button><button class="hb" data-m="back">回到列表</button><button class="hb end" data-m="del">刪除這筆紀錄</button><button class="hb" data-m="close">關閉</button></div>
     <div class="m-ai" id="mAi">${ai ? '' : '提示：在儀表板整併版裡開、並在儀表板「設定」綁定 AI，就能一鍵產生 AI 重點摘要。下方「重點摘要」是依結論與待辦自動統計的。'}</div>
     <pre class="m-txt" id="mTxt">${escH(minutesText(R))}</pre>`);
   const box = $('#mBox');
   box.querySelector('[data-m="copy"]').onclick = e => copyTxt(minutesText(R), e.target);
   box.querySelector('[data-m="back"]').onclick = () => openRecords('meet');
+  box.querySelector('[data-m="del"]').onclick = e => { const b = e.target;
+    if (b.dataset.sure){ delMeeting(R.id); openRecords('meet'); return; }
+    b.dataset.sure = 1; b.textContent = delAsk(R.id); setTimeout(() => { if (b.isConnected){ delete b.dataset.sure; b.textContent = '刪除這筆紀錄'; } }, 4000); };
   box.querySelector('[data-m="dl"]').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([minutesText(R)], {type: 'text/plain;charset=utf-8'})); a.download = `${SCHED[R.kind].name}會議紀錄_${R.date}.txt`; document.body.appendChild(a); a.click(); a.remove(); };
   box.querySelector('[data-m="ai"]').onclick = async e => {
     e.target.disabled = true; $('#mAi').textContent = 'AI 整理中…（約 10–30 秒）';
@@ -1399,7 +1411,7 @@ function openRecords(tab){
       ${done.length ? `<details><summary>已完成 ${done.length} 項</summary><table class="r-tb"><tbody>${done.map(row).join('')}</tbody></table></details>` : ''}
       <datalist id="ownerAll">${TEAM_IDS.map(id => `<option value="${NAMEOF(id)}">`).join('')}</datalist>`;
   } else if (recTab === 'meet'){
-    body = MEETINGS.length ? `<ul class="r-meet">${MEETINGS.map(m => `<li data-r="open" data-id="${m.id}"><b>${mdw(m.date)} ${SCHED[m.kind].name}${m.no ? `（第 ${m.no} 次）` : ''}</b><span>${m.start}–${m.end}・議題 ${m.items.filter(x => !['track', 'close'].includes(x.kind)).length} 項・待辦 ${ACTIONS.filter(a => a.meetingId === m.id).length} 項</span><span class="sp"></span><span class="lk">看紀錄 →</span></li>`).join('')}</ul>`
+    body = MEETINGS.length ? `<ul class="r-meet">${MEETINGS.map(m => `<li data-r="open" data-id="${m.id}"><b>${mdw(m.date)} ${SCHED[m.kind].name}${m.no ? `（第 ${m.no} 次）` : ''}</b><span>${m.start}–${m.end}・議題 ${m.items.filter(x => !['track', 'close'].includes(x.kind)).length} 項・待辦 ${ACTIONS.filter(a => a.meetingId === m.id).length} 項</span><span class="sp"></span><span class="lk">看紀錄 →</span><button class="x" data-r="delMeet" data-id="${m.id}" title="刪除這筆紀錄">×</button></li>`).join('')}</ul>`
       : '<div class="c-empty">還沒有會議紀錄。按上方「雙週會」或「週會」開始主持，結束時會自動產生紀錄。</div>';
   } else {
     body = `<ul class="r-when">${['biweekly', 'weekly'].map(k => { const d = nextMeeting(k); return `<li><b>${SCHED[k].name}</b><span>${SCHED[k].rule}</span><span>下次：${mdw(d)} ${SCHED[k].time}${meetingNo(k, d) ? `（第 ${meetingNo(k, d)} 次）` : ''}</span></li>`; }).join('')}</ul>
@@ -1412,6 +1424,7 @@ $('#mBox').addEventListener('click', e => {
   const b = e.target.closest('[data-r]'); if (!b) return; const r = b.dataset.r;
   if (r === 'tab') openRecords(b.dataset.v);
   else if (r === 'open') openMinutes(b.dataset.id);
+  else if (r === 'delMeet'){ if (b.dataset.sure){ delMeeting(b.dataset.id); openRecords('meet'); } else { b.dataset.sure = 1; b.textContent = delAsk(b.dataset.id); b.classList.add('ask'); } }
   else if (r === 'del'){ if (b.dataset.sure){ ACTIONS = ACTIONS.filter(a => a.id !== b.dataset.id); saveAll(); openRecords(); } else { b.dataset.sure = 1; b.textContent = '確定刪除？'; } }
   else if (r === 'copyAct'){ const today = ymd(new Date()); copyTxt(ACTIONS.filter(a => !a.done && (!recKind || a.kind === recKind)).map((a, i) => `${i+1}. ${a.text}｜${a.owner || '未指定'}｜${mdw(a.due)}${a.due && a.due < today ? '｜逾期' : ''}｜${a.from}`).join('\n') || '（沒有未完成的待辦）', b); }
 });
