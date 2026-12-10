@@ -668,7 +668,7 @@ function stepFor(p){
 }
 
 /* ========== 人物（GPT 動作圖） ========== */
-const WALK = 6.4, CH_K = 1.65, SPEED = 1.9;   // 每秒換腳次數＝WALK/π；人物放大倍數；走路速度（單位／秒）
+const WALK = 6.4, CH_K = 1.65, SPEED = 1.9, FAST = 2.2;   // 每秒換腳次數＝WALK/π；人物放大倍數；基本走路速度（單位／秒）；平常與開會都走快 2.2 倍
 const V7 = ['idle','assigned','working','question','review','rework','paused','done'];
 // 動作對應：pick 白板拿任務、place 交文件、file 歸檔、talk 核准、explain 說明退回原因
 const ACT_IMG = {pick: 'task-received', place: 'task-delivering', file: 'task-delivering', talk: 'thumbsup', explain: 'task-reviewing', wave: 'wave'};
@@ -691,10 +691,10 @@ class Person {
   play(act, sec){ this.act = act; return new Promise(r => setTimeout(() => { this.act = null; r(); }, sec*1000)); }
   sitDown(){ this.mode = 'sit'; this.faceT = 0; }
   update(dt){
-    this.t += this.mode === 'walk' ? dt*(this.fast || 1) : dt;   // 走快時換腳也跟著快
+    this.t += this.mode === 'walk' ? dt*(this.fast || FAST) : dt;   // 走快時換腳也跟著快
     if (this.mode === 'walk'){ const ph = Math.floor(this.t*WALK/Math.PI); if (ph !== this._ph){ this._ph = ph; stepFor(this); } }
     if (this.path.length){
-      const tg = this.path[0], dx = tg.x-this.pos.x, dz = tg.z-this.pos.z, d = Math.hypot(dx, dz), step = SPEED*(this.fast || 1)*dt;
+      const tg = this.path[0], dx = tg.x-this.pos.x, dz = tg.z-this.pos.z, d = Math.hypot(dx, dz), step = SPEED*(this.fast || FAST)*dt;
       // 走路圖朝右；往畫面左邊走就左右翻轉
       const sx = dx*Math.cos(BB.yaw) - dz*Math.sin(BB.yaw); if (Math.abs(sx) > d*.15) this.dir = sx >= 0 ? 1 : -1;
       if (d <= step){ this.pos.x = tg.x; this.pos.z = tg.z; this.path.shift(); if (!this.path.length){ this.mode = 'stand'; this._res && this._res(); } }
@@ -901,7 +901,7 @@ async function meetingFlow(){
   $('#views [data-c="meet"]').click(); chime();
   say('wave', AG.real ? `雙週會要開始了！議程來自 monday 雙週會看板，待討論 ${AG.n} 件。請大家到會議區，我來投影、記錄重點。` : '雙週會要開始了，請大家到會議區。我來投影議程、記錄重點。', '雙週會');
   log('雙週會開始，大家前往會議區', '#0B6E99');
-  const crew = [boss, ...people]; crew.forEach(p => p.fast = 2);   // 開會來回走路快 2 倍
+  const crew = [boss, ...people]; crew.forEach(p => p.fast = FAST);
   micai.fly(new THREE.Vector3(...(([x, z]) => [x, 5.4, z])(mAt(2.5, -4.0))), 1.8).then(() => micai.setPose('hologram'));
   await Promise.all(crew.map(async (p, i) => {
     for (let n = 0; p.busy && n < 80; n++) await sleep(400);
@@ -925,7 +925,7 @@ async function meetingFlow(){
   micai.fly(micai.home).then(() => say('idle', '回到座位待命。', '晨報'));
   await Promise.all(crew.map(async (p, i) => {
     p.meet = false; renderTags(); await sleep(i*250);
-    await p.go(p === boss ? 'BS' : 'S'+p.idx); p.fast = 1; p.sitDown(); p.busy = false; renderTags();
+    await p.go(p === boss ? 'BS' : 'S'+p.idx); p.fast = 0; p.sitDown(); p.busy = false; renderTags();
   }));
   meetingOn = false; $('#meetBtn').classList.remove('on'); $('#meetBtn').textContent = '雙週會示範'; refresh();
 }
@@ -1141,18 +1141,18 @@ function wkAgenda(){
 /* ---------- 開會：集合、輪到誰、散會 ---------- */
 const crewAll = () => [boss, ...people];
 async function gather(){
-  const crew = crewAll(); crew.forEach(p => p.fast = 2);
+  const crew = crewAll(); crew.forEach(p => p.fast = FAST);
   micai.fly(new THREE.Vector3(...(([x, z]) => [x, 5.4, z])(mAt(2.5, -4.0))), 1.8).then(() => micai.setPose('typing'));
   await Promise.all(crew.map(async (p, i) => {
     for (let n = 0; p.busy && n < 80; n++) await sleep(400);
     p.busy = true; p.meet = true; renderTags(); await sleep(i*200);
-    await p.go('MC'+i); p.mode = 'sit'; p.faceT = MCHAIR[i].face; p.fast = 1; renderTags();
+    await p.go('MC'+i); p.mode = 'sit'; p.faceT = MCHAIR[i].face; p.fast = 0; renderTags();
   }));
 }
 async function disperse(){
-  const crew = crewAll(); crew.forEach(p => { p.talking = false; p.fast = 2; });
+  const crew = crewAll(); crew.forEach(p => { p.talking = false; p.fast = FAST; });
   micai.fly(micai.home).then(() => micai.setPose('idle'));
-  await Promise.all(crew.map(async (p, i) => { p.meet = false; renderTags(); await sleep(i*200); await p.go(p === boss ? 'BS' : 'S'+p.idx); p.fast = 1; p.sitDown(); p.busy = false; renderTags(); }));
+  await Promise.all(crew.map(async (p, i) => { p.meet = false; renderTags(); await sleep(i*200); await p.go(p === boss ? 'BS' : 'S'+p.idx); p.fast = 0; p.sitDown(); p.busy = false; renderTags(); }));
 }
 function setSpeaker(){
   crewAll().forEach(p => p.talking = false);
