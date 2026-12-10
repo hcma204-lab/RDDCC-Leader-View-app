@@ -270,6 +270,33 @@ tr:hover td{background:color-mix(in srgb,var(--grid) 40%,transparent)}
 .ob-hi{display:flex;gap:14px;align-items:center;margin:4px 0 12px;padding:10px 14px;border:1px solid var(--ring);border-radius:12px;background:var(--accent-weak)}
 .ob-hi .ob-m{width:68px;height:68px;flex:none}
 body{padding-bottom:96px}
+/* 左側分類欄 */
+body{padding-left:184px}
+.side{position:fixed;left:0;top:0;bottom:0;width:184px;box-sizing:border-box;z-index:30;display:flex;flex-direction:column;gap:2px;padding:18px 10px 12px;background:var(--panel);border-right:1px solid var(--grid);overflow-y:auto}
+.side .sg{font-size:12px;font-weight:700;color:var(--muted);letter-spacing:.04em;padding:14px 10px 4px}
+.side .sg:first-child{padding-top:2px}
+.side .tab{display:flex;align-items:center;gap:10px;width:100%;text-align:left;font-size:14.5px;font-weight:600;padding:7px 10px;border:0;border-radius:8px;background:transparent;color:var(--ink2);cursor:pointer}
+.side .tab i{font-style:normal;flex:none;width:28px;height:28px;border-radius:7px;display:grid;place-items:center;font-size:12.5px;font-weight:700;background:var(--grid);color:var(--ink2)}
+.side .tab:hover{background:color-mix(in srgb,var(--accent) 8%,transparent);color:var(--ink)}
+.side .tab[aria-selected="true"]{background:var(--accent-weak);color:var(--accent-text)}
+.side .tab[aria-selected="true"] i{background:var(--accent);color:var(--accent-ink)}
+.side .mini{margin-top:auto;border:0;background:transparent;color:var(--muted);font-size:13px;padding:8px 10px;text-align:left;cursor:pointer;border-radius:8px}
+.side .mini:hover{color:var(--ink)}
+body.side-mini{padding-left:64px}
+body.side-mini .side{width:64px;padding-left:8px;padding-right:8px}
+body.side-mini .side .tab{justify-content:center;padding:7px 0}
+body.side-mini .side .tab span{display:none}
+body.side-mini .side .sg{font-size:0;padding:0;height:1px;margin:10px 6px;background:var(--grid)}
+body.side-mini .side .sg:first-child{margin-top:2px}
+body.side-mini .side .mini{text-align:center;padding:8px 0}
+@media (max-width:760px){body,body.side-mini{padding-left:0}.side,body.side-mini .side{position:sticky;top:0;width:auto;flex-direction:row;overflow-x:auto;padding:6px;border-right:0;border-bottom:1px solid var(--grid);margin:0 0 12px}.side .sg,.side .mini{display:none}.side .tab,body.side-mini .side .tab{width:auto;white-space:nowrap;padding:6px 10px}body.side-mini .side .tab span{display:inline}}
+/* 數位辦公室（3D）：點進去才載入，切到別頁不會重新載入 */
+#officeBox{display:none}
+body.v-office #officeBox{display:block}
+body.v-office .wrap{max-width:none;padding-bottom:12px}
+body.v-office{padding-bottom:0}
+body.v-office .foot-links,body.v-office .kbd-hint,body.v-office .mascot-fab{display:none}
+#officeBox iframe{display:block;width:100%;height:calc(100vh - 104px);min-height:560px;border:1px solid var(--grid);border-radius:12px;background:#E6ECF3}
 .dbody{padding:12px 16px;overflow:auto;flex:1}
 .note{font-size:13px;color:var(--muted);margin:6px 0}
 .out{border:1px solid var(--grid);border-radius:10px;padding:10px 12px;margin-top:10px;background:var(--page);font-size:14px;overflow-wrap:anywhere}
@@ -477,18 +504,24 @@ dialog,.drawer{background-image:linear-gradient(180deg,var(--card-top),var(--car
       <button class="btn ghost" id="btnLogout" hidden title="清除這台電腦儲存的 monday token">登出</button>
     </div>
   </header>
-  <nav class="views" id="views" role="tablist" aria-label="頁面">
-    <button class="tab" role="tab" data-act="view" data-view="dash">儀表板</button>
-    <button class="tab" role="tab" data-act="view" data-view="viz">視覺總覽</button>
-    <button class="tab" role="tab" data-act="view" data-view="weekly">週會週報</button>
-    <button class="tab" role="tab" data-act="view" data-view="mine">我的待辦</button>
-    <button class="tab" role="tab" data-act="view" data-view="gm">總經理視角</button>
-    <button class="tab" role="tab" data-act="view" data-view="impact">成效</button>
+  <nav class="side" id="views" role="tablist" aria-label="頁面" aria-orientation="vertical">
+    <div class="sg">團隊管理</div>
+    <button class="tab" role="tab" data-act="view" data-view="dash" title="儀表板"><i>儀</i><span>儀表板</span></button>
+    <button class="tab" role="tab" data-act="view" data-view="viz" title="視覺總覽"><i>視</i><span>視覺總覽</span></button>
+    <button class="tab" role="tab" data-act="view" data-view="weekly" title="週會週報"><i>週</i><span>週會週報</span></button>
+    <button class="tab" role="tab" data-act="view" data-view="mine" title="我的待辦"><i>我</i><span>我的待辦</span></button>
+    <div class="sg">對外報告</div>
+    <button class="tab" role="tab" data-act="view" data-view="gm" title="總經理視角"><i>總</i><span>總經理視角</span></button>
+    <button class="tab" role="tab" data-act="view" data-view="impact" title="成效"><i>成</i><span>成效</span></button>
+    <div class="sg">數位辦公室</div>
+    <button class="tab" role="tab" data-act="view" data-view="office" title="3D 辦公室"><i>3D</i><span>3D 辦公室</span></button>
+    <button class="mini" id="btnSide" type="button" title="收合左側分類">« 收合</button>
   </nav>
   <div id="banner"></div>
   <main id="main"></main>
+  <div id="officeBox"></div>
   <div class="note foot-links"><button type="button" class="linkb" data-calc="all">所有數字的計算方式</button>　<button type="button" class="linkb" data-act="gov">資料與 AI 使用說明</button></div>
-  <div class="note kbd-hint">快捷鍵：<kbd>1</kbd>–<kbd>6</kbd> 切換頁面　<kbd>/</kbd> 搜尋　<kbd>R</kbd> 重新整理　<kbd>A</kbd> AI 助理　<kbd>Esc</kbd> 關閉面板</div>
+  <div class="note kbd-hint">快捷鍵：<kbd>1</kbd>–<kbd>7</kbd> 切換頁面　<kbd>/</kbd> 搜尋　<kbd>R</kbd> 重新整理　<kbd>A</kbd> AI 助理　<kbd>Esc</kbd> 關閉面板</div>
 </div>
 
 <aside class="drawer" id="drawer" aria-label="Micai（AI 助理）">
@@ -803,7 +836,7 @@ function md(text){                                            // 極簡 markdown
 const S = Object.assign({ token:'', boardId:String(CONFIG.monday.boardId), aiProvider:'none', aiUrl:'', aiKey:'', aiModel:'', demo:false, auto:false, notify:false, remember:true, mascotMotion:true },
   (() => { try { return JSON.parse(lsGet('cfdash.settings') || '{}'); } catch { return {}; } })());
 const ST = { items:[], done:[], hist:[], ai:{}, vz:{ future:CONFIG.viz.ganttFutureDays, owner:'', showHeld:true, showReview:true, onlyRisk:true },
-  view:({ '#weekly':'weekly', '#viz':'viz', '#mine':'mine', '#monday':'mine', '#gm':'gm', '#impact':'impact' })[location.hash] || (lsGet('cfdash.view') === 'monday' ? 'mine' : ['viz', 'weekly', 'mine', 'gm', 'impact'].includes(lsGet('cfdash.view')) ? lsGet('cfdash.view') : 'dash'), wk:{ win:CONFIG.weekly.windowDays, routine:CONFIG.weekly.includeRoutine, owner:'', focus:false }, A:null, tab:'review', filter:'', ownerFilter:'', showAllDec:false, loadedAt:null, error:null, loading:false, aiTab:'brief', aiSel:null, timer:null };
+  view:({ '#weekly':'weekly', '#viz':'viz', '#mine':'mine', '#monday':'mine', '#gm':'gm', '#impact':'impact', '#office':'office' })[location.hash] || (lsGet('cfdash.view') === 'monday' ? 'mine' : ['viz', 'weekly', 'mine', 'gm', 'impact', 'office'].includes(lsGet('cfdash.view')) ? lsGet('cfdash.view') : 'dash'), wk:{ win:CONFIG.weekly.windowDays, routine:CONFIG.weekly.includeRoutine, owner:'', focus:false }, A:null, tab:'review', filter:'', ownerFilter:'', showAllDec:false, loadedAt:null, error:null, loading:false, aiTab:'brief', aiSel:null, timer:null };
 
 function saveSettings(){ if (S.remember) lsSet('cfdash.settings', JSON.stringify(S)); else lsDel('cfdash.settings'); }
 
@@ -1663,6 +1696,8 @@ function render(){
   if (ST.error) bn.push(`<div class="banner err"><b>載入失敗：</b>${esc(ST.error)}</div>`);
   $('#banner').innerHTML = bn.join('');
   $('#btnLogout').hidden = !S.token;                              // 有存 token 才顯示「登出」
+  const off = ST.view === 'office'; document.body.classList.toggle('v-office', off);
+  if (off) { ensureOffice(); main.innerHTML = ''; requestAnimationFrame(fitOffice); return; }        // 數位辦公室不需要先載入 monday 資料
   if (!A) {
     main.innerHTML = ST.loading ? '<div class="card welcome">載入中…</div>' : onboardCard();
     return;
@@ -2157,6 +2192,25 @@ function wkStep(d){
   if (n < 0 || n >= a.length) return; ST.wk.owner = a[n].owner; render(); window.scrollTo(0, 0);
 }
 function goCard(sel){ const c = $(sel); if (c) window.scrollTo(0, c.getBoundingClientRect().top + scrollY - ($('#views') ? $('#views').offsetHeight + 12 : 12)); }   // 切頁後捲到指定卡片（扣掉黏住的頁籤列）
+function ensureOffice(){ const box = $('#officeBox'); if (!box.firstChild) box.innerHTML = '<iframe src="office/index.html?embed=1" title="數位辦公室（3D）" allow="autoplay; clipboard-write"></iframe>'; }
+// 給同源的數位辦公室（office/）用：讀週報資料、共用週報的「已報告／會議備註」、借用 AI。只在本機與同網站內可用。
+window.CFDASH = {
+  weekly(){
+    if (!ST.A) return null;
+    const M = weeklyModel(ST.items, ST.done || [], todayStr(), { win:ST.wk.win, routine:ST.wk.routine }); WKM = M;
+    const loc = wkLocal(), it = i => ({ id:String(i.id), name:i.name, status:i.status, dueText:i.end ? dueText(i) : '無到期日', overdue:i.overdue || 0, keyPoints:(i.keyPoints || '').trim(), kpFresh:!!i.kpFresh, kpAge:i.kpAge });
+    return { today:M.today, win:M.win, demo:!!S.demo, totals:M.totals, rep:loc.rep || {}, note:loc.note || {},
+      owners:M.owners.map(o => ({ owner:o.owner, name:shortName(o.owner), stale:o.stale, report:o.report.map(it), held:o.held.map(it), done:o.done.map(i => ({ name:i.name, doneDate:i.doneDate })) })) };
+  },
+  setRep(id, on){ const l = wkLocal(); l.rep = l.rep || {}; if (on) l.rep[id] = 1; else delete l.rep[id]; wkSave(l); },
+  setNote(id, t){ const l = wkLocal(); l.note = l.note || {}; if (String(t).trim()) l.note[id] = t; else delete l.note[id]; wkSave(l); },
+  aiReady: () => aiReady(),
+  ai: p => callLLM(SYS, p)
+};
+function fitOffice(){ const f = $('#officeBox iframe'); if (f && ST.view === 'office') f.style.height = Math.max(560, innerHeight - (f.getBoundingClientRect().top + scrollY) - 12) + 'px'; }
+window.addEventListener('resize', fitOffice);
+function setSide(mini){ document.body.classList.toggle('side-mini', mini); lsSet('cfdash.side', mini ? 'mini' : ''); const b = $('#btnSide'); b.textContent = mini ? '»' : '« 收合'; b.title = mini ? '展開左側分類' : '收合左側分類'; }
+setSide(lsGet('cfdash.side') === 'mini'); $('#btnSide').onclick = () => setSide(!document.body.classList.contains('side-mini'));
 function setView(v){ ST.view = v; lsSet('cfdash.view', v); try { history.replaceState(null, '', v === 'dash' ? '#' : '#' + v); } catch {} render(); window.scrollTo(0, 0); }
 function wkAI(){
   const M = WKM, ctx = M.owners.map(o => ({ 負責人:shortName(o.owner),
@@ -3160,7 +3214,7 @@ document.addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.key === 'Escape') { $('#drawer').classList.remove('open'); return; }
   if (/^(TEXTAREA|INPUT|SELECT)$/.test(e.target.tagName) || $('#dlg').open || $('#govDlg').open || !ST.A) return;
-  const v = { '1':'dash', '2':'viz', '3':'weekly', '4':'mine', '5':'gm', '6':'impact' }[e.key];
+  const v = { '1':'dash', '2':'viz', '3':'weekly', '4':'mine', '5':'gm', '6':'impact', '7':'office' }[e.key];
   if (v) { setView(v); e.preventDefault(); }
   else if (e.key === '/') { const q = $('#q'); if (q) { q.focus(); e.preventDefault(); } }
   else if (e.key === 'r' || e.key === 'R') { $('#btnRefresh').click(); }
