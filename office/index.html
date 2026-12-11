@@ -209,6 +209,7 @@ body.mgr .mgr-only{display:inline-block}
 .row .st{font-size:12px;color:#fff;padding:2px 8px;border-radius:10px;font-weight:400}
 .row p{margin:6px 0 0;font-size:13px;color:var(--ink);line-height:1.5}
 .row .acts{display:flex;gap:6px;margin-top:8px}
+.mlink{font-size:12.5px;color:#0B6E99;text-decoration:none;border:1px solid #9FCFDC;border-radius:6px;padding:3px 9px;white-space:nowrap;align-self:center}
 .row .acts button{font-size:12px;padding:4px 10px;border-radius:6px;border:1px solid var(--navy);background:#fff;color:var(--navy)}
 .row .acts button.pri{background:var(--navy);color:#fff}
 .row .acts button:disabled{opacity:.4;cursor:default}
@@ -334,6 +335,7 @@ let tasks = [
   {id:12,who:null, name:'供應商規格書收集',    stage:'new',     due:10, note:'採購部提出'}
 ];
 let closedWeek = 5, view = 'mgr', picking = null, minutes = 9*60;
+let LIVE = null;   // 真實資料（在儀表板裡開才有，見檔案後段「真實資料」）
 const T = id => tasks.find(t => t.id === id);
 const now = () => `${String(Math.floor(minutes/60)).padStart(2,'0')}:${String(minutes%60).padStart(2,'0')}`;
 
@@ -471,7 +473,7 @@ function drawBoard(g, W, H){
     g.save(); g.translate(x+120, y+150); g.rotate((i%2 ? 1 : -1) * .025); g.fillStyle = cols[i%4]; g.fillRect(-120, -150, 240, 300); g.restore();
     g.fillStyle = '#14213D'; g.font = `700 32px ${FONT}`;
     wrapText(g, t.name, 200).slice(0, 3).forEach((l, k) => g.fillText(l, x+20, y+56+k*42));
-    g.font = `400 24px ${FONT}`; g.fillStyle = '#3D4A5C'; g.fillText(t.note, x+20, y+230); g.fillText(`預計 ${t.due} 天`, x+20, y+266);
+    g.font = `400 24px ${FONT}`; g.fillStyle = '#3D4A5C'; g.fillText(t.note.slice(0, 12), x+20, y+230); if (t.due != null) g.fillText(`預計 ${t.due} 天`, x+20, y+266);
   });
   if (!pool.length){ g.fillStyle = '#5A6779'; g.font = `400 32px ${FONT}`; g.fillText('白板清空了，任務都有人接手', 40, 240); }
   g.fillStyle = '#D5DEEA'; g.fillRect(838, 96, 3, 370);
@@ -825,7 +827,7 @@ $('#legend').innerHTML = Object.values(ST).map(s => `<div class="lg" title="${s.
 function renderSide(){
   $('#flow').innerHTML = FLOW.map(([k, l, c]) => `<div class="step"><div class="n" style="color:${c}">${cnt(k)}</div><div class="l">${l}</div></div>`).join('');
   const pool = tasks.filter(t => t.stage === 'new');
-  $('#pool').innerHTML = pool.length ? pool.map(t => `<div class="tcard${picking === t.id ? ' pick' : ''}"><div><b>${t.name}</b><div class="meta">${t.note}・預計 ${t.due} 天</div></div><button data-pick="${t.id}">${picking === t.id ? '取消' : '指派'}</button></div>`).join('') : '<div class="empty">白板清空了，任務都有人接手。</div>';
+  $('#pool').innerHTML = pool.length ? pool.map(t => `<div class="tcard${picking === t.id ? ' pick' : ''}"><div><b>${escH(t.name)}</b><div class="meta">${escH(t.note)}${t.due == null ? '' : `・預計 ${t.due} 天`}</div></div>${LIVE ? liveLink(t) : `<button data-pick="${t.id}">${picking === t.id ? '取消' : '指派'}</button>`}</div>`).join('') : '<div class="empty">白板清空了，任務都有人接手。</div>';
   $('#pool').querySelectorAll('[data-pick]').forEach(b => b.onclick = () => { const id = +b.dataset.pick; setPicking(picking === id ? null : id); });
 }
 function setPicking(id){
@@ -947,11 +949,11 @@ function openPerson(id){
   $('#drawer').innerHTML = `<button class="x" id="dx">×</button>
     <h2><img class="av" src="${TEAM.img[p.id + '/' + st] || ''}" alt="">${p.name}</h2>
     <div class="role">${p.role}・目前狀態：${ST[st].t}${p.busy ? '（走動中）' : ''}</div>
-    ${my.map(t => `<div class="row"><div class="h">${t.name}<span class="st" style="background:${STN[t.stage][1]}">${STN[t.stage][0]}</span></div>
-      <p>${t.note || '　'}</p>
-      <p>${['closed','filing'].includes(t.stage) ? '已完成' : t.due >= 0 ? `剩 ${t.due} 天` : (view === 'mgr' ? `<b style="color:var(--rework)">逾期 ${-t.due} 天</b>` : '請更新預計完成日')}</p>
-      <div class="acts">${(ACTS[t.stage] || []).filter(a => view === 'mgr' || a[1] !== 'b').map((a, i) => `<button class="${i ? '' : 'pri'}" data-t="${t.id}" data-a="${i}" ${p.busy ? 'disabled' : ''}>${a[0]}</button>`).join('')}</div></div>`).join('')}
-    <div class="note">按鈕是原型模擬：人物會走到白板、主管室或歸檔櫃完成動作。正式版第一階段只讀 monday，按鈕改成「在 monday 開啟」。<br>成員視角不顯示逾期天數，也沒有核准與退回。</div>`;
+    ${my.map(t => `<div class="row"><div class="h">${escH(t.name)}<span class="st" style="background:${STN[t.stage][1]}">${STN[t.stage][0]}</span></div>
+      <p>${escH(t.note) || '　'}</p>
+      <p>${['closed','filing'].includes(t.stage) ? '已完成' : t.due == null ? '沒有預計時程' : t.due >= 0 ? `剩 ${t.due} 天` : (view === 'mgr' ? `<b style="color:var(--rework)">逾期 ${-t.due} 天</b>` : '請更新預計完成日')}</p>
+      <div class="acts">${LIVE ? liveLink(t) : (ACTS[t.stage] || []).filter(a => view === 'mgr' || a[1] !== 'b').map((a, i) => `<button class="${i ? '' : 'pri'}" data-t="${t.id}" data-a="${i}" ${p.busy ? 'disabled' : ''}>${a[0]}</button>`).join('')}</div></div>`).join('')}
+    <div class="note">${LIVE ? `資料來自 monday 工作進度看板（${escH(LIVE.stamp)} 讀取），只讀不寫；要改狀態請到 monday。<br>成員視角不顯示逾期天數。` : '按鈕是原型模擬：人物會走到白板、主管室或歸檔櫃完成動作。正式版第一階段只讀 monday，按鈕改成「在 monday 開啟」。<br>成員視角不顯示逾期天數，也沒有核准與退回。'}</div>`;
   $('#drawer').querySelectorAll('[data-a]').forEach(b => b.onclick = () => { const t = T(+b.dataset.t); ACTS[t.stage][+b.dataset.a][2](t, p); closePerson(); });
   $('#dx').onclick = closePerson; $('#mask').classList.add('show'); $('#drawer').classList.add('show');
 }
@@ -1048,8 +1050,8 @@ resize(); refresh(); tick(0);
 say('wave', '早安 Michael！今天有 1 位同事卡住（Sandy）、1 件退回修正、1 件送審等你看。Cheryl 剛結案，記得給個讚。', '晨報');
 log('Micai 已送出今日晨報', ST.idle.c, '08:30');
 log('Cheryl 結案「十一月文件稽核報告」', ST.done.c, '08:45');
-setTimeout(() => burst(P('m6').pos.x, P('m6').pos.z), 600);
-setTimeout(() => { T(8).today = false; refresh(); }, 9000);
+setTimeout(() => { if (!LIVE) burst(P('m6').pos.x, P('m6').pos.z); }, 600);                       // 示範資料的開場慶祝（真實資料時不做）
+setTimeout(() => { if (!LIVE && T(8)){ T(8).today = false; refresh(); } }, 9000);
 window.__ok = true; $('#loading').remove();
 /* ==================================================================
    實際開會：主持模式（雙週會／週會）＋會議紀錄＋重點摘要＋待辦追蹤
@@ -1468,6 +1470,109 @@ document.addEventListener('click', e => { if (!e.target.closest('.demo')) $('#de
 $('#demoMenu').addEventListener('click', () => { $('#demoMenu').hidden = true; });
 setInterval(renderRemind, 60000);
 updateRecBadge(); markHeader(); renderRemind();
+
+
+/* ==================================================================
+   真實資料：monday 工作進度看板（在儀表板裡開、儀表板已連 monday 才有）
+   - 只讀不寫：狀態要到 monday 改；按鈕改成「在 monday 開啟」。
+   - 「示範播放」時暫時換回示範資料，播完再換回真實資料。
+   ================================================================== */
+const DEMO_TASKS = JSON.parse(JSON.stringify(tasks)), DEMO_CLOSED = closedWeek;
+const DEMO_M = Object.fromEntries(Object.entries(ST).map(([k, v]) => [k, v.m]));
+const LIVE_M = {idle: '沒有進行中的項目', assigned: '狀態為尚未啟案', working: '狀態為執行中', question: '執行中且填了逾期原因', review: '狀態為主管審核中', rework: '狀態為被退回重新調整', done: '今天或昨天結案', paused: '狀態為暫緩'};
+const STAGE_ORDER = {issue: 0, rework: 1, review: 2, assigned: 3, working: 4, paused: 5, closed: 6, new: 7};
+const dayDiff = (a, b) => Math.round((parseYmd(b) - parseYmd(a))/864e5);
+const dayLbl = (d, today) => { const n = dayDiff(d, today); return n === 0 ? '今天' : n === 1 ? '昨天' : mdw(d).replace(/（.）/, ''); };
+const liveLink = t => t.url ? `<a class="mlink" href="${escH(t.url)}" target="_blank" rel="noopener">在 monday 開啟 ↗</a>` : '';
+const liveCalc = () => `<b>每格數字怎麼算</b>（monday 工作進度看板，${escH(LIVE.stamp)} 讀取；不含主管自己的項目）
+  <table><tr><td>發起（待接）</td><td>沒有負責人的項目</td></tr><tr><td>接任務</td><td>狀態＝尚未啟案</td></tr>
+  <tr><td>執行中</td><td>狀態＝執行中，且沒填逾期原因</td></tr><tr><td>問題回饋</td><td>狀態＝執行中，且填了「逾期原因」</td></tr>
+  <tr><td>送審／退回</td><td>主管審核中＋被退回重新調整</td></tr><tr><td>本週結案</td><td>完成日期在本週一之後的結案項目</td></tr></table>
+  人物一次只顯示一種狀態，優先順序：卡住／提問 → 退回修正 → 完成慶祝 → 送審中 → 接任務 → 執行中 → 暫緩 → 待命。名字旁的逾期天數＝該同仁最久逾期的項目。主管桌上的文件疊數＝主管審核中的件數。儀表板重新整理（約每 5 分鐘或按 R）後，這裡跟著更新。`;
+const DEMO_CALC = $('#calc').innerHTML;
+
+function liveTasks(D){
+  const today = D.today, d0 = parseYmd(today); d0.setDate(d0.getDate() - ((d0.getDay() + 6) % 7)); const monday = ymd(d0), out = [];
+  D.items.forEach(i => {
+    if (i.isManager) return;
+    const who = ownerOf(i.owner), none = !i.owner || i.owner === '（未指派）';
+    if (!who && !none) return;                                                   // 不是本課成員的項目不顯示
+    let stage = {'主管審核中': 'review', '被退回重新調整': 'rework', '暫緩': 'paused', '尚未啟案': 'assigned'}[i.status] || 'working';
+    if (stage === 'working' && i.delayReason) stage = 'issue';
+    if (none) stage = 'new';
+    const note = stage === 'issue' ? `逾期原因：${i.delayReason}` : i.keyPoints ? `${i.keyPointsAt ? dayLbl(i.keyPointsAt, today) + '更新：' : ''}${i.keyPoints}` : i.status;
+    out.push({id: i.id, who, name: i.name, stage, due: i.dueIn, url: i.url, note, kpAt: i.keyPointsAt, created: i.created});
+  });
+  D.done.forEach(i => { const who = ownerOf(i.owner); if (!who || who === 'boss') return;
+    out.push({id: 'd' + i.id, who, name: i.name, stage: 'closed', due: 0, url: i.url, today: dayDiff(i.doneDate, today) <= 1, note: `${dayLbl(i.doneDate, today)}結案`, doneDate: i.doneDate}); });
+  out.sort((a, b) => (STAGE_ORDER[a.stage] - STAGE_ORDER[b.stage]) || ((a.due ?? 9999) - (b.due ?? 9999)));
+  return {tasks: out, closedWeek: D.done.filter(i => i.doneDate >= monday && ownerOf(i.owner) && ownerOf(i.owner) !== 'boss').length};
+}
+function liveFeed(D){
+  const today = D.today, ev = [], nm = t => P(t.who) ? P(t.who).name : '';
+  tasks.forEach(t => {
+    if (t.stage === 'closed') ev.push([t.doneDate, `${nm(t)} 結案「${t.name}」`, ST.done.c]);
+    else if (t.kpAt && dayDiff(t.kpAt, today) <= 2) ev.push([t.kpAt, `${nm(t)} 更新「${t.name}」重點事項`, ST.working.c]);
+    if (t.created && dayDiff(t.created, today) <= 2 && t.stage !== 'closed') ev.push([t.created, t.who ? `新項目「${t.name}」→ ${nm(t)}` : `新項目「${t.name}」待指派`, ST.assigned.c]);
+  });
+  const rv = tasks.filter(t => t.stage === 'review').length; if (rv) ev.push([today, `主管審核中 ${rv} 件`, ST.review.c]);
+  ev.sort((a, b) => a[0] < b[0] ? 1 : a[0] > b[0] ? -1 : 0);
+  feed.length = 0; ev.slice(0, 30).forEach(([d, text, color]) => feed.push({time: dayLbl(d, today), text: escH(text), color}));
+  $('#feed').innerHTML = feed.map(f => `<li><span class="t">${f.time}</span><span class="d" style="background:${f.color}"></span><span>${f.text}</span></li>`).join('');
+}
+function liveBrief(){
+  const by = s => [...new Set(tasks.filter(t => t.stage === s && t.who).map(t => P(t.who) && P(t.who).name).filter(Boolean))];
+  const od = people.filter(p => tasks.some(t => t.who === p.id && t.due < 0 && !['closed', 'filing'].includes(t.stage))).map(p => p.name);
+  const q = by('issue'), rw = tasks.filter(t => t.stage === 'rework').length, rv = cnt('reviewOnly'), cl = by('closed').filter(n => tasks.some(t => t.stage === 'closed' && t.today && P(t.who) && P(t.who).name === n));
+  const L = [];
+  if (q.length) L.push(`${q.length} 位填了逾期原因（${q.join('、')}）`);
+  if (od.length) L.push(`${od.length} 位有逾期項目（${od.join('、')}）`);
+  if (rw) L.push(`${rw} 件退回修正`);
+  if (rv) L.push(`${rv} 件送審等你看`);
+  say('wave', `早安 Michael！這是 monday 工作進度看板的即時狀況：${L.length ? L.join('、') + '。' : '目前沒有逾期與待審。'}${cl.length ? `${cl.join('、')} 剛結案，記得給個讚。` : ''}`, '晨報');
+}
+function liveClock(){ if (!LIVE || playing) return; const d = new Date(); $('#clock').textContent = `${mdw(ymd(d))} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`; }
+async function liveWalk(p, node, face, pose, doc){
+  if (!p || p.busy || p.meet) return; p.busy = true; if (doc) p.doc.visible = true; renderTags();
+  await p.go(node); p.faceT = face; await p.play(pose, .9); p.doc.visible = false;
+  await p.go('S'+p.idx); p.faceT = 0; p.sitDown(); p.busy = false; renderTags();
+}
+function applyLive(D, animate){
+  const first = !LIVE, old = new Map(tasks.map(t => [t.id, t.stage])), R = liveTasks(D);
+  tasks = R.tasks; closedWeek = R.closedWeek; LIVE = D;
+  Object.keys(ST).forEach(k => ST[k].m = LIVE_M[k]);
+  $('#legend').innerHTML = Object.values(ST).map(s => `<div class="lg" title="${s.m}"><span class="b" style="background:${s.c}">${s.b}</span>${s.t}</div>`).join('');
+  $('#calc').innerHTML = liveCalc(); document.querySelector('.tag0').textContent = `monday 即時資料・${D.stamp.replace(/^\d+\//, '').replace(/:\d+$/, '')} 讀取`;
+  document.querySelector('.hint2').textContent = '指派請到 monday 填負責人'; picking = null;
+  liveFeed(D); liveClock(); refresh();
+  if (first){ if (!meetingOn && !HM) liveBrief(); return; }
+  if (!animate || meetingOn || HM) return;
+  const hhmm = () => { const d = new Date(); return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`; };
+  tasks.forEach(t => {                                                          // 狀態有變：人物走過去（送審→主管室、結案→歸檔櫃、新接→白板）
+    const o = old.get(t.id), p = t.who && t.who !== 'boss' ? P(t.who) : null; if (!p) return;
+    if (t.stage === 'review' && o && o !== 'review'){ log(`${p.name} 送審「${escH(t.name)}」`, ST.review.c, hhmm()); liveWalk(p, 'MD', Math.PI, 'place', true); }
+    else if (t.stage === 'closed' && !o && old.has(t.id.slice(1))){ log(`${p.name}「${escH(t.name)}」結案`, ST.done.c, hhmm()); liveWalk(p, 'CB', -Math.PI/2, 'file', true).then(() => burst(p.pos.x, p.pos.z)); }
+    else if (t.stage === 'assigned' && !o){ log(`${p.name} 接新項目「${escH(t.name)}」`, ST.assigned.c, hhmm()); liveWalk(p, 'WB', Math.PI, 'pick', false); }
+  });
+}
+function useDemo(){
+  tasks = JSON.parse(JSON.stringify(DEMO_TASKS)); closedWeek = DEMO_CLOSED;
+  Object.keys(ST).forEach(k => ST[k].m = DEMO_M[k]); $('#calc').innerHTML = DEMO_CALC;
+  document.querySelector('.tag0').textContent = '示範播放・示範資料'; document.querySelector('.hint2').textContent = '按「指派」再點一位同仁'; refresh();
+}
+{ const play0 = $('#playBtn').onclick;                                          // 示範播放：暫時換示範資料，播完換回真實資料
+  $('#playBtn').onclick = async () => {
+    if (!LIVE || playing || meetingOn) return play0();
+    const D = LIVE; LIVE = null; useDemo(); minutes = 9*60; tick(0);
+    try { await play0(); } finally { LIVE = null; applyLive(D, false); liveStamp = ''; }   // 播放期間若儀表板有新資料，下一輪馬上套用
+  };
+}
+let liveStamp = '';
+function livePoll(){
+  if (playing) return; let D = null; try { D = DASH && DASH.office ? DASH.office() : null; } catch {}
+  if (!D || D.stamp === liveStamp) return; liveStamp = D.stamp; applyLive(D, true);
+}
+if (DASH){ livePoll(); setInterval(livePoll, 5000); setInterval(liveClock, 30000); }
 
 loop();
 </script>

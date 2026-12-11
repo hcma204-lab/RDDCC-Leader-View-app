@@ -510,7 +510,7 @@ dialog,.drawer{background-image:linear-gradient(180deg,var(--card-top),var(--car
     <button class="tab" role="tab" data-act="view" data-view="viz" title="視覺總覽"><i>視</i><span>視覺總覽</span></button>
     <button class="tab" role="tab" data-act="view" data-view="weekly" title="週會週報"><i>週</i><span>週會週報</span></button>
     <button class="tab" role="tab" data-act="view" data-view="mine" title="我的待辦"><i>我</i><span>我的待辦</span></button>
-    <div class="sg">對外報告</div>
+    <div class="sg">經營總覽</div>
     <button class="tab" role="tab" data-act="view" data-view="gm" title="總經理視角"><i>總</i><span>總經理視角</span></button>
     <button class="tab" role="tab" data-act="view" data-view="impact" title="成效"><i>成</i><span>成效</span></button>
     <div class="sg">數位辦公室</div>
@@ -2195,6 +2195,16 @@ function goCard(sel){ const c = $(sel); if (c) window.scrollTo(0, c.getBoundingC
 function ensureOffice(){ const box = $('#officeBox'); if (!box.firstChild) box.innerHTML = '<iframe src="office/index.html?embed=1" title="數位辦公室（3D）" allow="autoplay; clipboard-write"></iframe>'; }
 // 給同源的數位辦公室（office/）用：讀週報資料、共用週報的「已報告／會議備註」、借用 AI。只在本機與同網站內可用。
 window.CFDASH = {
+  // 3D 數位辦公室用：工作進度看板的進行中項目＋近 7 天結案（示範模式不提供，辦公室改用自己的示範資料）
+  office(){
+    if (!ST.A || S.demo) return null;
+    const today = todayStr(), kp = t => (t || '').trim().split(/\n+/)[0].slice(0, 60);
+    return { stamp:String(ST.loadedAt || ''), today,
+      items:ST.items.map(i => ({ id:String(i.id), name:i.name, url:i.url, owner:i.owner, status:i.status, dueIn:i.dueIn ?? null, end:i.end || null, created:i.created || null,
+        delayReason:i.delayReason || '', keyPoints:kp(i.keyPoints), keyPointsAt:i.keyPointsAt || null, isManager:!!i.isManager })),
+      done:(ST.done || []).filter(i => i.doneDate && diffDays(i.doneDate, today) >= 0 && diffDays(i.doneDate, today) <= 7)
+        .map(i => ({ id:String(i.id), name:i.name, url:i.url, owner:i.owner, doneDate:i.doneDate })) };
+  },
   weekly(){
     if (!ST.A) return null;
     const M = weeklyModel(ST.items, ST.done || [], todayStr(), { win:ST.wk.win, routine:ST.wk.routine }); WKM = M;
