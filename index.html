@@ -2222,6 +2222,24 @@ window.addEventListener('resize', fitOffice);
 function setSide(mini){ document.body.classList.toggle('side-mini', mini); lsSet('cfdash.side', mini ? 'mini' : ''); const b = $('#btnSide'); b.textContent = mini ? '»' : '« 收合'; b.title = mini ? '展開左側分類' : '收合左側分類'; }
 setSide(lsGet('cfdash.side') === 'mini'); $('#btnSide').onclick = () => setSide(!document.body.classList.contains('side-mini'));
 function setView(v){ ST.view = v; lsSet('cfdash.view', v); try { history.replaceState(null, '', v === 'dash' ? '#' : '#' + v); } catch {} render(); window.scrollTo(0, 0); }
+// 外部直接改網址的 #分頁（例如集團數位決策平台嵌入本頁、按上方分頁）：切到對應頁
+const HASH_VIEW = { '':'dash', '#':'dash', '#weekly':'weekly', '#viz':'viz', '#mine':'mine', '#monday':'mine', '#gm':'gm', '#impact':'impact', '#office':'office' };
+window.addEventListener('hashchange', () => { const v = HASH_VIEW[location.hash]; if (v && v !== ST.view) setView(v); });
+
+/* 嵌在集團數位決策平台（3D 營運地圖）裡時，把「彙總件數」回傳給平台，讓地圖上研發文管課的燈號改用真實資料。
+   只傳數字（紅／黃件數、逾期、進行中、人數、平均負荷、燈號），不含項目名稱與人名；只回傳給允許的平台網址；示範資料不回傳。 */
+const EMBED_PARENTS = /^(https:\/\/cf-decision-platform[\w-]*\.vercel\.app|https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?|null|file:\/\/)$/;
+function postSummary(A){
+  if (window.parent === window || S.demo || !A) return;
+  let po = ''; try { po = (location.ancestorOrigins && location.ancestorOrigins.length ? location.ancestorOrigins[0] : '') || (document.referrer ? new URL(document.referrer).origin : ''); } catch {}
+  if (!EMBED_PARENTS.test(po)) return;
+  const H = ownerHealth(A, false), cap = CONFIG.rules.loadCapacity, team = A.load.filter(o => H.some(h => h.owner === o.owner));
+  const red = A.bands.mid.length + A.bands.severe.length, yel = A.bands.mild.length;
+  const msg = { type:'cf-unit-summary', v:1, unit:'dcc', red, yel, overdue:red + yel, active:A.act.length, people:H.length,
+    load: team.length ? Math.round(team.reduce((n, o) => n + o.pts / cap * 100, 0) / team.length) : null,
+    level: H.some(h => h.level === 'crit') ? 'crit' : H.some(h => h.level === 'warn') ? 'warn' : 'ok' };
+  try { window.parent.postMessage(msg, /^https?:/.test(po) ? po : '*'); } catch {}
+}
 function wkAI(){
   const M = WKM, ctx = M.owners.map(o => ({ 負責人:shortName(o.owner),
     進行中:o.report.map(i => ({ 項目:i.name, 狀態:i.status, 到期:i.end, 逾期天數:i.overdue || undefined, 重點事項:i.kpEmpty ? '（空白）' : i.keyPoints.trim().slice(0, 500), 近期有更新:i.kpFresh })),
@@ -3001,6 +3019,7 @@ async function load(){
     ST.bwErr = null;                                             // monday 雙週會（另一張看板）
     try { ST.bw = bwModel(S.demo ? demoBw(today) : await fetchBiweekly(), today); } catch (e) { ST.bw = null; ST.bwErr = e.message; }
     ST.loadedAt = new Date().toLocaleString('zh-TW', { hour12:false, timeZone:CONFIG.timezone });
+    try { postSummary(ST.A); } catch {}                         // 嵌在決策平台裡：回傳彙總件數
     const crit = ST.A.decisions.filter(d => d.sev === 'crit').length;
     document.title = (crit ? `(${crit}) ` : '') + CONFIG.title;
     maybeNotify(ST.A);
