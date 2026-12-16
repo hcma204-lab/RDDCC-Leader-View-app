@@ -271,10 +271,12 @@ if (new URLSearchParams(location.search).has('embed')) document.addEventListener
 // 放在儀表板裡時：用儀表板「設定」存的 monday token 直接讀雙週會看板（唯讀），不需要 meeting-data.js
 (async () => {
   let S = {}; try { S = JSON.parse(localStorage.getItem('cfdash.settings') || '{}'); } catch {}
-  if (!S.token || S.demo) return;
+  let px = false;                                                  // 本機版（server.py 的 /leader/）：用 .env 的 token 代讀
+  if (!S.token && /^http:$/.test(location.protocol) && /^(127\.0\.0\.1|localhost)$/.test(location.hostname)) { try { px = (await (await fetch('/api/monday/status')).json()).monday === true; } catch {} }
+  if ((!S.token && !px) || S.demo) return;
   const BOARD = 5032201982, COLS = {status: 'color_mm8v49yd', unit: 'color_mm97fa7', type: 'dropdown_mm8v2sv3', eval: 'color_mm8zj6e1', reply: 'long_text_mm8v396c', due: 'date_mm8v6h6j', done: 'date_mm8yddpb', owner: 'multiple_person_mm9w6b59'};
   const GROUPS = {group_title: '待討論', group_mkqr8kb5: '改善中', group_mm921ay5: '驗收中'};
-  const q = async query => { const r = await fetch('https://api.monday.com/v2', {method: 'POST', headers: {'Content-Type': 'application/json', Authorization: S.token, 'API-Version': '2025-04'}, body: JSON.stringify({query})});
+  const q = async query => { const r = await fetch(px ? '/api/monday' : 'https://api.monday.com/v2', {method: 'POST', headers: px ? {'Content-Type': 'application/json', 'API-Version': '2025-04'} : {'Content-Type': 'application/json', Authorization: S.token, 'API-Version': '2025-04'}, body: JSON.stringify({query})});
     const j = await r.json(); if (j.errors || !j.data) throw new Error('monday 回應錯誤'); return j.data; };
   try {
     const at = (await q('query{ boards(ids:' + BOARD + '){ columns{ id title } } }')).boards[0].columns.find(c => c.title.includes('議程類型'));

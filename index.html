@@ -843,11 +843,18 @@ function saveSettings(){ if (S.remember) lsSet('cfdash.settings', JSON.stringify
 /* ═══════════════════════════════════════════════════════════
    4. monday 資料層（唯讀）
    ═══════════════════════════════════════════════════════════ */
+// 本機版（集團數位決策平台 server.py 的 /leader/）：monday 改由本機後端用 .env 的 MONDAY_API_TOKEN 代讀，網頁不需要 token
+async function detectMondayProxy(){
+  if (!/^http:$/.test(location.protocol) || !/^(127\.0\.0\.1|localhost)$/.test(location.hostname)) return;
+  try { const j = await (await fetch('/api/monday/status', { cache:'no-store' })).json(); ST.mondayProxy = j && j.monday === true; } catch {}
+}
+const hasMonday = () => !!S.token || !!ST.mondayProxy;
 async function mondayQuery(query, variables){
   let r;
+  const px = ST.mondayProxy && !S.token;                          // 自己貼過 token 就照舊直連；沒有才走本機代理
   try {
-    r = await fetch(CONFIG.monday.apiUrl, { method:'POST',
-      headers:{ 'Content-Type':'application/json', 'Authorization':S.token, 'API-Version':CONFIG.monday.apiVersion },
+    r = await fetch(px ? '/api/monday' : CONFIG.monday.apiUrl, { method:'POST',
+      headers: px ? { 'Content-Type':'application/json', 'API-Version':CONFIG.monday.apiVersion } : { 'Content-Type':'application/json', 'Authorization':S.token, 'API-Version':CONFIG.monday.apiVersion },
       body: JSON.stringify({ query, variables }) });
   } catch (e) { throw new Error('連不到 monday（網路或公司防火牆擋住 api.monday.com）：' + e.message); }
   const j = await r.json().catch(() => null);
@@ -1690,7 +1697,7 @@ function renderMine(main){                                          // 「我的
 function render(){
   const main = $('#main'), A = ST.A;
   document.querySelectorAll('#views .tab').forEach(b => b.setAttribute('aria-selected', String(b.dataset.view === ST.view)));
-  $('#sub').textContent = ST.loadedAt ? `研發文管課｜${S.demo ? '示範資料' : 'monday 即時資料'}｜截至 ${ST.loadedAt}（${CONFIG.timezone}）` : '尚未載入';
+  $('#sub').textContent = ST.loadedAt ? `研發文管課｜${S.demo ? '示範資料' : ST.mondayProxy && !S.token ? 'monday 即時資料（本機 .env 代讀）' : 'monday 即時資料'}｜截至 ${ST.loadedAt}（${CONFIG.timezone}）` : '尚未載入';
   const bn = [];
   if (S.demo) bn.push('<div class="banner demo"><b>示範資料</b>（假資料，沒連 monday）。到「設定」貼上 token 即換成真實資料。</div>');
   if (ST.error) bn.push(`<div class="banner err"><b>載入失敗：</b>${esc(ST.error)}</div>`);
@@ -2063,7 +2070,7 @@ function renderGM(main){
     <section class="card q q-in"><div class="q-h"><b>創新思考</b><span>AI 與自動化的實際成效</span>${calc('impact')}</div>
       <div class="q-body">
         <div class="mts two">
-          <div class="mt"><div class="mt-l">AI 晨報自動產出</div><div class="mt-v">${X.runsKnown ? X.runDays : '—'}<small> 天</small></div><div class="mt-n">${X.runsKnown ? `連續 ${X.streak} 個工作天` : (S.token ? '讀取中…' : '需連線 monday')}</div></div>
+          <div class="mt"><div class="mt-l">AI 晨報自動產出</div><div class="mt-v">${X.runsKnown ? X.runDays : '—'}<small> 天</small></div><div class="mt-n">${X.runsKnown ? `連續 ${X.streak} 個工作天` : (hasMonday() ? '讀取中…' : '需連線 monday')}</div></div>
           <div class="mt"><div class="mt-l">AI 主動發現的事項</div><div class="mt-v">${X.found}<small> 項</small></div><div class="mt-n">已解決 ${X.resolved}${X.avgDays !== null ? `，平均 ${X.avgDays} 天` : ''}</div></div>
           <div class="mt"><div class="mt-l">預警後準時完成</div><div class="mt-v">${X.fcOn + X.fcLate ? Math.round(X.fcOn / (X.fcOn + X.fcLate) * 100) : '—'}<small>${X.fcOn + X.fcLate ? ' %' : ''}</small></div><div class="mt-n">準時 ${X.fcOn}・仍逾期 ${X.fcLate}</div></div>
           <div class="mt"><div class="mt-l">催辦後有回應</div><div class="mt-v">${X.nudgeRate !== null ? X.nudgeRate : '—'}<small>${X.nudgeRate !== null ? ' %' : ''}</small></div><div class="mt-n">催辦 ${X.nudges.length} 次・${X.nudgeItems} 項</div></div>
@@ -2759,7 +2766,7 @@ function trendSvg(h){
 }
 function renderImpact(main){
   const X = impactStats(), I = X.imp, ds = (X.demo ? '（示範數字）' : ''), IM = improveStats();
-  if (!X.demo && !ST.runs && !ST.runsLoading && S.token) { ST.runsLoading = true; fetchRunStats().then(r => { ST.runs = r; }).catch(() => { ST.runs = {}; }).finally(() => { ST.runsLoading = false; if (ST.view === 'impact') render(); }); }
+  if (!X.demo && !ST.runs && !ST.runsLoading && hasMonday()) { ST.runsLoading = true; fetchRunStats().then(r => { ST.runs = r; }).catch(() => { ST.runs = {}; }).finally(() => { ST.runsLoading = false; if (ST.view === 'impact') render(); }); }
   const chip = f => f.res ? `<span class="chip okc">已解決</span>` : `<span class="chip warn">處理中</span>`;
   const rtxt = f => f.res === 'closed' ? '已結案' : f.res === 'cleared' ? '已排除（更新或重排）' : '';
   const nres = r => r === 'resp' ? '<span class="chip okc">有回應</span>' : r === 'done' ? '<span class="chip okc">已結案</span>' : r === 'none' ? '<span class="chip crit">7 天無回應</span>' : '<span class="chip neutral">追蹤中</span>';
@@ -2770,7 +2777,7 @@ function renderImpact(main){
     ${X.saved !== null ? `<div class="note">算法：（${I.base} − ${I.now}）分鐘 × ${X.workDays} 個工作天 ÷ 60。這是你自己填的估計，不是系統量測。${calc('impact')}</div>` : `<div class="note"><button type="button" class="linkb" data-calc="impact">成效數字怎麼算？</button></div>`}
   </section>
   <section class="kpis five">
-    <div class="kpi tone-${X.runsKnown ? (X.streak ? 'ok' : 'n') : 'n'}"><div class="n">${X.runsKnown ? X.runDays : '—'}</div><div class="l">晨報自動產出（天）</div><div class="d">${X.runsKnown ? `連續 ${X.streak} 個工作天` : (S.token ? '讀取中…' : '需連線 monday')}</div></div>
+    <div class="kpi tone-${X.runsKnown ? (X.streak ? 'ok' : 'n') : 'n'}"><div class="n">${X.runsKnown ? X.runDays : '—'}</div><div class="l">晨報自動產出（天）</div><div class="d">${X.runsKnown ? `連續 ${X.streak} 個工作天` : (hasMonday() ? '讀取中…' : '需連線 monday')}</div></div>
     <div class="kpi tone-n"><div class="n">${X.found}</div><div class="l">AI 發現的事項</div><div class="d">已解決 ${X.resolved}${X.avgDays !== null ? `・平均 ${X.avgDays} 天` : ''}</div></div>
     <div class="kpi tone-n"><div class="n">${X.nudgeRate !== null ? X.nudgeRate + '%' : '—'}</div><div class="l">催辦回應率</div><div class="d">催辦 ${X.nudges.length} 次・${X.nudgeItems} 項</div></div>
     <div class="kpi tone-n"><div class="n">${X.fcOn + X.fcLate ? Math.round(X.fcOn / (X.fcOn + X.fcLate) * 100) + '%' : '—'}</div><div class="l">預警後準時完成</div><div class="d">準時 ${X.fcOn}・仍逾期 ${X.fcLate}・追蹤中 ${X.fcPend}</div></div>
@@ -2846,7 +2853,7 @@ function mergeReviewArchive(eps){                                 // 已結束�
 }
 async function loadFlow(){
   if (S.demo) { ST.flow = demoFlow(); return; }
-  if (!S.token) return;
+  if (!hasMonday()) return;
   try { ST.flow = buildFlow(await fetchStatusLog(90), Date.now(), 90); mergeReviewArchive(ST.flow.episodes); }
   catch (e) { ST.flow = { error:e.message, stages:[], episodes:[], days:90 }; }
   if (ST.view === 'gm' && ST.A) render();
@@ -3007,7 +3014,7 @@ async function load(){
   try {
     const today = todayStr();
     if (S.demo) { ST.items = demoItems(today); ST.done = demoDone(today); }
-    else if (S.token) { ST.items = await fetchActive(); ST.done = await fetchDone().catch(() => []); }   // 近期完成抓不到不影響主流程
+    else if (hasMonday()) { ST.items = await fetchActive(); ST.done = await fetchDone().catch(() => []); }   // 近期完成抓不到不影響主流程
     else { ST.items = []; ST.done = []; ST.A = null; ST.loading = false; render(); return; }
     ST.A = analyze(ST.items, today);
     ST.hist = S.demo ? [] : histPush(ST.A);                      // 示範資料不記錄趨勢
@@ -3254,7 +3261,7 @@ document.addEventListener('mouseover', e => { const t = e.target.closest('[data-
 document.addEventListener('mousemove', e => { const tip = $('#tip'); if (tip.style.display === 'block' && !tip.style.transform) { tip.style.left = Math.min(e.clientX + 12, innerWidth - 270) + 'px'; tip.style.top = (e.clientY + 14) + 'px'; } });
 
 $('#ttl').textContent = CONFIG.title;
-schedule(); load();
+schedule(); detectMondayProxy().finally(load);   // 先確認有沒有本機 monday 代理，再載入
 </script>
 </body>
 </html>
